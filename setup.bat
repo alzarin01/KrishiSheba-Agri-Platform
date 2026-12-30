@@ -7,7 +7,7 @@ where php >nul 2>nul || (echo PHP was not found. Install XAMPP: https://www.apac
 where composer >nul 2>nul || (echo Composer was not found: https://getcomposer.org/download & goto stop)
 where npm >nul 2>nul || (echo Node.js was not found: https://nodejs.org & goto stop)
 for %%e in (zip gd fileinfo pdo_sqlite mbstring curl) do (
-    php -m | findstr /i /x "%%e" >nul || (echo PHP extension "%%e" is off. Open php.ini, remove the ; before "extension=%%e", then run setup.bat again. & goto stop)
+    php -r "exit(extension_loaded('%%e') ? 0 : 1);" || (echo PHP extension "%%e" is off. Open php.ini, remove the ; before "extension=%%e", then run setup.bat again. & goto stop)
 )
 
 echo [1/5] PHP packages
@@ -35,3 +35,4 @@ goto stop
 echo Setup stopped at the step above.
 :stop
 if not defined CI pause
+if not exist public\build exit /b 1
