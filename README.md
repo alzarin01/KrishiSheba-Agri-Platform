@@ -278,7 +278,7 @@ php artisan test
 
 ---
 
-## 👨‍💻 About
+## 📄 About
 
 Made for the CSE412 Software Engineering course. Photographs come from Wikimedia Commons and research datasets; the names and licences are on the site's photo credits page.
 
