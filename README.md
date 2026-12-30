@@ -87,8 +87,8 @@ The platform is designed to support a more accessible, transparent, and technolo
 
 ### 7. AI-Based Crop Disease Detection
 - Upload crop images for disease analysis.
-- Use a trained EfficientNet-based deep learning model.
-- Identify supported plant disease classes.
+- Two models look at every photo: an online vision model (Google Gemini) for any crop, and our own CNN for 70 conditions of 13 crops.
+- The CNN is ConvNeXt-Tiny from PDDD-PreTrain (Dong et al., Plant Phenomics 2023), trained further by us on field photos, mostly from Bangladesh.
 - Display relevant disease information and suggestions.
 
 ### 8. Additional Features
@@ -120,7 +120,7 @@ The platform is designed to support a more accessible, transparent, and technolo
 | Frontend Build Tool | Vite |
 | Package Management | Composer, npm |
 | AI Backend | Python, FastAPI |
-| Machine Learning | TensorFlow, EfficientNet |
+| Machine Learning | ConvNeXt-Tiny CNN (PyTorch for training, ONNX Runtime for use), Google Gemini API |
 | Real-Time Communication | Laravel Reverb |
 | Version Control | Git and GitHub |
 
@@ -131,8 +131,9 @@ KrishiSheba-Agri-Platform/
 │
 ├── ai_service/
 │   ├── models/
-│   │   ├── class_names.txt
-│   │   └── plant_disease_efficientnet.keras
+│   │   ├── classes.json
+│   │   └── krishi_cnn.onnx
+│   ├── train/
 │   ├── main.py
 │   ├── disease_catalog.py
 │   └── requirements.txt
@@ -185,7 +186,7 @@ For the optional AI service:
 
 - Python 3.
 - pip.
-- Sufficient memory and resources to run TensorFlow.
+- About 200 MB of free memory (no TensorFlow or PyTorch needed).
 
 ## ⚙️ Installation and Setup
 
@@ -283,7 +284,9 @@ http://127.0.0.1:8000
 
 KrishiSheba includes a separate Python-based AI service for crop disease detection.
 
-The service uses FastAPI and a trained EfficientNet model.
+The service uses FastAPI and our CNN through ONNX Runtime. How it was trained is described in `ai_service/train/README.md`.
+
+For the online model, put a [Google AI Studio](https://aistudio.google.com/apikey) key in `.env` as `GEMINI_API_KEY`. Without a key only the CNN answers.
 
 ### Setup
 

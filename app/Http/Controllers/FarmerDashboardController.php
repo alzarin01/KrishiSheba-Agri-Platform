@@ -3,6 +3,13 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use App\Models\Review;
+use App\Notifications\PlatformNotification;
+use App\Services\Notifier;
+use App\Services\PaymentService;
+use App\Services\SslCommerz;
+use App\Services\WeatherService;
 use Illuminate\Support\Facades\DB;
 use App\Models\Product;
 use App\Models\Category;
@@ -42,7 +49,11 @@ class FarmerDashboardController extends Controller
             ->take(3)
             ->get();
 
+        $weatherDistrict = WeatherService::resolveDistrict($farmer->district);
+        $weather = app(WeatherService::class)->forecast($weatherDistrict);
+
         return view('farmer.dashboard', compact(
+            'weather', 'weatherDistrict',
             'farmer', 'cropsCount', 'approvedCrops', 'pendingCrops', 'totalSales', 'recentOrders', 'recentAdvice'
         ));
     }
@@ -183,6 +194,14 @@ class FarmerDashboardController extends Controller
         $crop->district = $validated['district'];
         $crop->location = $validated['location'] ?? $crop->location;
         $crop->harvest_date = $validated['harvest_date'] ?? $crop->harvest_date;
+
+        // What the admin approved has changed (or was rejected), so it needs review again.
+        // Price and stock changes alone keep the listing live.
+        if ($crop->status !== 'pending'
+            && ($crop->status === 'rejected' || $crop->isDirty(['name_en', 'name_bn', 'description', 'image', 'category_id']))) {
+            $crop->status = 'pending';
+            $crop->admin_notes = null;
+        }
         $crop->save();
 
         $msg = app()->getLocale() === 'bn' ? 'ফসলের তথ্য আপডেট করা হয়েছে।' : 'Crop updated successfully.';
@@ -220,7 +239,7 @@ class FarmerDashboardController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($request, $orderItemId) {
+            $changed = DB::transaction(function () use ($request, $orderItemId) {
                 $orderItem = OrderItem::where('id', $orderItemId)
                     ->where('farmer_id', auth()->id())
                     ->lockForUpdate()
@@ -235,12 +254,19 @@ class FarmerDashboardController extends Controller
                 }
 
                 $orderItem->item_status = $targetStatus;
+                $isChanged = $orderItem->isDirty('item_status');
                 $orderItem->save();
 
                 if ($orderItem->order) {
                     $orderItem->order->syncOrderStatus();
                 }
+
+                return $isChanged ? $orderItem : null;
             });
+
+            if ($changed) {
+                Notifier::itemStatusChanged($changed);
+            }
 
             $msg = app()->getLocale() === 'bn'
                 ? 'আপনার ফসলের ডেলিভারি স্ট্যাটাস সফলভাবে আপডেট করা হয়েছে।'
@@ -265,7 +291,8 @@ class FarmerDashboardController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($request, $orderId) {
+            $changed = [];
+            DB::transaction(function () use ($request, $orderId, &$changed) {
                 $items = OrderItem::where('order_id', $orderId)
                     ->where('farmer_id', auth()->id())
                     ->lockForUpdate()
@@ -277,14 +304,19 @@ class FarmerDashboardController extends Controller
 
                 $targetStatus = $request->order_status;
                 foreach ($items as $item) {
-                    if ($item->canTransitionTo($targetStatus)) {
+                    if ($item->item_status !== $targetStatus && $item->canTransitionTo($targetStatus)) {
                         $item->item_status = $targetStatus;
                         $item->save();
+                        $changed[] = $item;
                     }
                 }
 
                 $items->first()->order?->syncOrderStatus();
             });
+
+            foreach ($changed as $item) {
+                Notifier::itemStatusChanged($item);
+            }
 
             $msg = app()->getLocale() === 'bn' ? 'আপনার পণ্যের অর্ডার স্ট্যাটাস পরিবর্তন করা হয়েছে।' : 'Your order item status updated.';
             return back()->with('success', $msg);
@@ -296,47 +328,81 @@ class FarmerDashboardController extends Controller
     public function consultationPass()
     {
         $farmer = auth()->user();
-        return view('farmer.consultation.pass', compact('farmer'));
+        $gatewayEnabled = app(SslCommerz::class)->enabled();
+        $payments = Payment::where('user_id', $farmer->id)
+            ->where('purpose', 'consultation_pass')
+            ->where('status', '!=', 'initiated')
+            ->latest()
+            ->take(5)
+            ->get();
+
+        return view('farmer.consultation.pass', compact('farmer', 'gatewayEnabled', 'payments'));
     }
 
+    /**
+     * Manual bKash/Nagad payment: the pass starts at once, and an admin verifies the TrxID
+     * afterwards. Rejecting it takes the 7 days back.
+     */
     public function processConsultationPass(Request $request)
     {
         $request->validate([
             'payment_method' => 'required|in:bkash,nagad',
             'sender_phone' => 'required|string|max:20',
-            'trx_id' => 'required|string|max:50',
-        ]);
+            'trx_id' => ['required', ...PaymentService::trxRules()],
+        ], PaymentService::trxMessages());
 
         $farmer = auth()->user();
+        $trxId = strtoupper($request->trx_id);
 
-        // Formula from Proposal Challenge 2 & Solution:
-        // "If active, add 7 days to current expiry; else add 7 days to now()"
-        $currentExpiry = $farmer->session_expires_at;
-        if ($currentExpiry && $currentExpiry->isFuture()) {
-            $newExpiry = $currentExpiry->copy()->addDays(7);
-        } else {
-            $newExpiry = now()->addDays(7);
-        }
+        DB::transaction(function () use ($request, $farmer, $trxId) {
+            app(PaymentService::class)->extendPass($farmer);
 
-        $farmer->session_expires_at = $newExpiry;
-        $farmer->save();
+            Payment::create([
+                'user_id' => $farmer->id,
+                'purpose' => 'consultation_pass',
+                'amount' => PaymentService::PASS_PRICE,
+                'payment_method' => $request->payment_method,
+                'sender_phone' => $request->sender_phone,
+                'trx_id' => $trxId,
+                'status' => 'pending',
+            ]);
+        });
 
-        Payment::create([
-            'user_id' => $farmer->id,
-            'purpose' => 'consultation_pass',
-            'amount' => 100.00,
-            'payment_method' => $request->payment_method,
-            'sender_phone' => $request->sender_phone,
-            'trx_id' => $request->trx_id,
-            'status' => 'verified',
-        ]);
+        Notifier::admins(new PlatformNotification(
+            'TrxID যাচাই প্রয়োজন', 'TrxID needs verification',
+            "{$farmer->name} পরামর্শ পাসের জন্য TrxID {$trxId} জমা দিয়েছেন।",
+            "{$farmer->name} submitted TrxID {$trxId} for a consultation pass.",
+            route('admin.payments', ['status' => 'pending'], false), 'fa-money-check-dollar',
+        ));
 
-        $expiryDateFormatted = $newExpiry->format('d M, Y h:i A');
-        $msg = app()->getLocale() === 'bn' 
-            ? "অভিনন্দন! আপনার ৭ দিনের কৃষি পরামর্শ পাস সক্রিয় হয়েছে। মেয়াদ: {$expiryDateFormatted} পর্যন্ত।" 
-            : "Congratulations! Your 7-day consultation pass is now active until {$expiryDateFormatted}.";
+        $expiry = $farmer->refresh()->session_expires_at->format('d M, Y h:i A');
+        $msg = app()->getLocale() === 'bn'
+            ? "অভিনন্দন! আপনার ৭ দিনের কৃষি পরামর্শ পাস সক্রিয় হয়েছে। মেয়াদ: {$expiry} পর্যন্ত।"
+            : "Congratulations! Your 7-day consultation pass is now active until {$expiry}.";
 
         return redirect()->route('farmer.advice')->with('success', $msg);
+    }
+
+    /**
+     * A farmer rates an expert who has answered them (one rating per expert, editable).
+     */
+    public function rateExpert(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'rating' => 'required|integer|min:1|max:5',
+            'comment' => 'nullable|string|max:1000',
+        ]);
+
+        $advice = AdviceRequest::where('farmer_id', auth()->id())
+            ->where('status', 'answered')
+            ->whereNotNull('expert_id')
+            ->findOrFail($id);
+
+        Review::updateOrCreate(['user_id' => auth()->id(), 'expert_id' => $advice->expert_id], $data);
+
+        return back()->with('success', app()->getLocale() === 'bn'
+            ? 'বিশেষজ্ঞকে রেটিং দেওয়ার জন্য ধন্যবাদ!'
+            : 'Thank you for rating the expert!');
     }
 
     public function adviceRequests()
@@ -346,8 +412,9 @@ class FarmerDashboardController extends Controller
             ->with('expert')
             ->latest()
             ->paginate(10);
+        $myRatings = Review::where('user_id', $farmer->id)->whereNotNull('expert_id')->get()->keyBy('expert_id');
 
-        return view('farmer.consultation.index', compact('requests', 'farmer'));
+        return view('farmer.consultation.index', compact('requests', 'farmer', 'myRatings'));
     }
 
     public function askExpert()
@@ -362,7 +429,7 @@ class FarmerDashboardController extends Controller
             'crop_name' => 'required|string|max:255',
             'title' => 'required|string|max:255',
             'description' => 'required|string|max:2000',
-            'expert_id' => 'nullable|exists:users,id',
+            'expert_id' => ['nullable', Rule::exists('users', 'id')->where('role', 'expert')->where('is_verified', true)],
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096',
         ]);
 
@@ -371,7 +438,7 @@ class FarmerDashboardController extends Controller
             $photoPath = $request->file('photo')->store('advice_queries', 'public');
         }
 
-        AdviceRequest::create([
+        $advice = AdviceRequest::create([
             'farmer_id' => auth()->id(),
             'expert_id' => $validated['expert_id'] ?? null,
             'crop_name' => $validated['crop_name'],
@@ -380,6 +447,18 @@ class FarmerDashboardController extends Controller
             'photo' => $photoPath,
             'status' => 'pending',
         ]);
+
+        Notifier::send(
+            $advice->expert_id
+                ? $advice->expert
+                : User::where('role', 'expert')->where('is_verified', true)->get(),
+            new PlatformNotification(
+                'কৃষকের নতুন প্রশ্ন', 'New question from a farmer',
+                "{$advice->crop_name}: {$advice->title}",
+                "{$advice->crop_name}: {$advice->title}",
+                route('expert.queries.show', $advice->id, false), 'fa-clipboard-question', true,
+            )
+        );
 
         $msg = app()->getLocale() === 'bn' 
             ? 'আপনার প্রশ্নটি কৃষি বিশেষজ্ঞের কাছে সফলভাবে পাঠানো হয়েছে! উত্তর দেওয়ার সাথে সাথে আপনি দেখতে পাবেন।' 
@@ -413,7 +492,7 @@ class FarmerDashboardController extends Controller
 
         $selectedExpertId = $request->get('expert_id', optional($experts->first())->id);
         $selectedExpert = $selectedExpertId
-            ? User::where('role', 'expert')->find($selectedExpertId)
+            ? User::where('role', 'expert')->where('is_verified', true)->find($selectedExpertId)
             : null;
 
         return view('farmer.consultation.chat', compact('farmer', 'experts', 'selectedExpert'));

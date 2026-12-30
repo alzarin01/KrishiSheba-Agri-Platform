@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Review;
@@ -62,7 +63,20 @@ class MarketplaceController extends Controller
             ->take(4)
             ->get();
 
-        return view('marketplace.show', compact('product', 'relatedProducts'));
+        $canReview = $this->hasReceived($product->id);
+
+        return view('marketplace.show', compact('product', 'relatedProducts', 'canReview'));
+    }
+
+    /**
+     * Only customers who actually received the crop may review it.
+     */
+    private function hasReceived(int $productId): bool
+    {
+        return auth()->check() && OrderItem::where('product_id', $productId)
+            ->where('item_status', 'delivered')
+            ->whereHas('order', fn ($q) => $q->where('buyer_id', auth()->id()))
+            ->exists();
     }
 
     public function storeReview(Request $request, $id)
@@ -74,9 +88,16 @@ class MarketplaceController extends Controller
 
         $product = Product::findOrFail($id);
 
-        Review::create([
+        if (!$this->hasReceived($product->id)) {
+            return back()->with('error', app()->getLocale() === 'bn'
+                ? 'ফসলটি কিনে ডেলিভারি পাওয়ার পরই রিভিউ দেওয়া যাবে।'
+                : 'You can review a crop only after you have bought and received it.');
+        }
+
+        Review::updateOrCreate([
             'user_id' => auth()->id(),
             'product_id' => $product->id,
+        ], [
             'rating' => $request->rating,
             'comment' => $request->comment,
         ]);

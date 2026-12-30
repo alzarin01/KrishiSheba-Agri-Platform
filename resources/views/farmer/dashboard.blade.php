@@ -3,173 +3,139 @@
 @section('title', __('Farmer Dashboard') . ' - KrishiSheba')
 
 @section('content')
-<div class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-    
-    <!-- Welcome Banner with Consultation Pass Countdown -->
-    <div class="bg-gradient-to-r from-brand-900 via-brand-800 to-emerald-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-        <div class="space-y-2">
-            <span class="bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold text-brand-200">
-                কৃষক ড্যাশবোর্ড • {{ $farmer->district }}
-            </span>
-            <h1 class="text-2xl sm:text-3xl font-black font-bangla">
-                {{ app()->getLocale() === 'bn' ? "স্বাগতম, {$farmer->name}" : "Welcome, {$farmer->name}" }}
-            </h1>
-            <p class="text-xs text-brand-200 font-bangla">
-                {{ __('slogan') }} — আপনার ফসল সরাসরি ভোক্তাদের কাছে পৌঁছে দিন।
-            </p>
-        </div>
+@php
+    use App\Support\StockPhoto;
+    $bn = app()->getLocale() === 'bn';
+    $active = $farmer->hasActiveConsultation();
+    $daysLeft = $active ? $farmer->consultationDaysLeft() : 0;
+@endphp
+<div class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-7 font-bangla">
 
-        <!-- 7-Day Consultation Pass Countdown Widget (CSE412 Core Requirement) -->
-        <div class="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/15 w-full md:w-auto text-center md:text-right space-y-1">
-            <span class="text-[10px] uppercase tracking-wider text-brand-200 block font-bold font-bangla">
-                {{ __('Consultation Pass') }}
-            </span>
-            @if($farmer->hasActiveConsultation())
-                <div class="flex items-center justify-center md:justify-end gap-2 text-emerald-300">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                    <strong class="text-sm font-black font-bangla">{{ __('Pass Active') }}</strong>
+    <!-- Greeting over the farmer's own kind of morning -->
+    <section class="hero kantha rounded-[2rem] shadow-2xl shadow-brand-950/40 reveal">
+        <img src="{{ StockPhoto::scene('mustard-cart') }}" alt="" class="absolute inset-0 -z-10 w-full h-full object-cover object-[70%_70%]">
+        <div class="absolute inset-0 -z-10 bg-[linear-gradient(95deg,rgba(9,38,12,.90),rgba(14,56,18,.62)_48%,rgba(14,56,18,.12))]"></div>
+        <div class="p-7 sm:p-10 pb-24 sm:pb-28 flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
+            <div>
+                <p class="text-[#ffe08a] font-semibold"><i class="fa-solid fa-location-dot mr-1"></i>{{ __('কৃষক ড্যাশবোর্ড') }} • {{ $bn ? (config("districts.{$farmer->district}.bn") ?? $farmer->district) : $farmer->district }}</p>
+                <h1 class="mt-2 text-3xl sm:text-5xl font-bold leading-tight">{{ $bn ? "স্বাগতম, {$farmer->name}" : "Welcome, {$farmer->name}" }}</h1>
+                <p class="mt-3 text-brand-50 max-w-lg">{{ __('slogan') }} — {{ __('আপনার ফসল সরাসরি ভোক্তাদের কাছে পৌঁছে দিন।') }}</p>
+            </div>
+
+            <!-- 7-Day Consultation Pass (CSE412 Core Requirement): one seedling per day left -->
+            <div class="glass-dark rounded-3xl p-5 w-full md:w-80 shrink-0">
+                <div class="flex justify-between items-center">
+                    <span class="font-bold">{{ __('Consultation Pass') }}</span>
+                    @if($active)
+                        <span class="text-sm font-bold text-[#b6f07a]"><i class="fa-solid fa-circle-check mr-1"></i>{{ __('Pass Active') }}</span>
+                    @else
+                        <span class="text-sm font-bold text-[#ffd75a]"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ __('Pass Expired') }}</span>
+                    @endif
                 </div>
-                <p class="text-xs text-white font-mono">
-                    {{ $farmer->consultationDaysLeft() }} {{ __('Days Left') }} ({{ $farmer->session_expires_at->format('d M, Y') }})
-                </p>
-                <div class="pt-2 flex gap-2 justify-center md:justify-end">
-                    <a href="{{ route('farmer.advice.ask') }}" class="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold text-xs shadow-sm font-bangla">
-                        <i class="fa-solid fa-comment-dots mr-1"></i> {{ __('Ask an Expert') }}
-                    </a>
-                    <a href="{{ route('farmer.chat') }}" class="px-3 py-1.5 rounded-xl bg-white text-brand-900 font-bold text-xs shadow-sm font-bangla">
-                        <i class="fa-solid fa-comments mr-1"></i> {{ __('Direct Chat') }}
-                    </a>
+                <div class="seedlings mt-3" aria-hidden="true">
+                    @for($d = 0; $d < 7; $d++)<i class="fa-solid fa-seedling {{ $d < $daysLeft ? 'on' : '' }}" style="--i:{{ $d }}"></i>@endfor
                 </div>
-            @else
-                <div class="text-amber-300 text-xs font-bold font-bangla">
-                    <i class="fa-solid fa-circle-exclamation mr-1"></i> {{ __('Pass Expired') }}
-                </div>
-                <p class="text-[11px] text-brand-200">১০০ টাকায় ৭ দিনের পরামর্শ আনলক করুন</p>
-                <div class="pt-2">
-                    <a href="{{ route('farmer.consultation.pass') }}" class="inline-block px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-brand-950 font-black text-xs shadow-md font-bangla">
-                        <i class="fa-solid fa-bolt mr-1"></i> {{ __('Unlock Pass') }}
-                    </a>
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <!-- Metrics Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-bold font-bangla">মোট তালিকাভুক্ত ফসল</span>
-                <i class="fa-solid fa-wheat-awn text-brand-600"></i>
-            </div>
-            <strong class="text-2xl font-black text-slate-900">{{ $cropsCount }}</strong>
-            <span class="text-[10px] text-slate-400 block mt-1">সর্বমোট ফসল</span>
-        </div>
-
-        <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-bold font-bangla">বাজারে সক্রিয় ফসল</span>
-                <i class="fa-solid fa-check-double text-emerald-600"></i>
-            </div>
-            <strong class="text-2xl font-black text-emerald-600">{{ $approvedCrops }}</strong>
-            <span class="text-[10px] text-slate-400 block mt-1">ভোক্তারা ক্রয় করতে পারছেন</span>
-        </div>
-
-        <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-bold font-bangla">অনুমোদনের অপেক্ষায়</span>
-                <i class="fa-solid fa-clock-rotate-left text-amber-500"></i>
-            </div>
-            <strong class="text-2xl font-black text-amber-600">{{ $pendingCrops }}</strong>
-            <span class="text-[10px] text-slate-400 block mt-1">প্রশাসক যাচাই করছেন</span>
-        </div>
-
-        <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-bold font-bangla">{{ __('Total Sales') }}</span>
-                <i class="fa-solid fa-bangladeshi-taka-sign text-brand-700"></i>
-            </div>
-            <strong class="text-2xl font-black text-brand-700">৳{{ number_format($totalSales, 0) }}</strong>
-            <span class="text-[10px] text-slate-400 block mt-1">সরাসরি বিক্রয়লব্ধ আয়</span>
-        </div>
-    </div>
-
-    <!-- Quick Action Navigation Tabs -->
-    <div class="flex flex-wrap gap-3">
-        <a href="{{ route('farmer.crops.create') }}" class="px-5 py-3 rounded-2xl text-white font-bold text-xs gradient-green shadow-md shadow-brand-600/20 hover:scale-105 transition flex items-center gap-2 font-bangla">
-            <i class="fa-solid fa-plus"></i>
-            <span>নতুন ফসল যোগ করুন</span>
-        </a>
-        <a href="{{ route('farmer.crops') }}" class="px-5 py-3 rounded-2xl bg-white border border-slate-200 hover:border-brand-300 text-slate-800 font-bold text-xs shadow-sm transition flex items-center gap-2 font-bangla">
-            <i class="fa-solid fa-list-check text-brand-600"></i>
-            <span>আমার ফসল ইনভেন্টরি</span>
-        </a>
-        <a href="{{ route('farmer.orders') }}" class="px-5 py-3 rounded-2xl bg-white border border-slate-200 hover:border-brand-300 text-slate-800 font-bold text-xs shadow-sm transition flex items-center gap-2 font-bangla">
-            <i class="fa-solid fa-box text-brand-600"></i>
-            <span>আগত অর্ডারসমূহ</span>
-        </a>
-        <a href="{{ route('farmer.advice') }}" class="px-5 py-3 rounded-2xl bg-white border border-slate-200 hover:border-brand-300 text-slate-800 font-bold text-xs shadow-sm transition flex items-center gap-2 font-bangla">
-            <i class="fa-solid fa-user-doctor text-brand-600"></i>
-            <span>বিশেষজ্ঞ পরামর্শ ফোরাম</span>
-        </a>
-    </div>
-
-    <!-- Recent Orders & Recent Advice Q&A Row -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <!-- Recent Orders -->
-        <div class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
-            <div class="flex justify-between items-center pb-3 border-b border-slate-100">
-                <h3 class="text-base font-bold text-slate-900 font-bangla">সাম্প্রতিক প্রাপ্ত অর্ডারসমূহ</h3>
-                <a href="{{ route('farmer.orders') }}" class="text-xs font-bold text-brand-700 hover:underline font-bangla">সব দেখুন &rarr;</a>
-            </div>
-
-            <div class="divide-y divide-slate-100">
-                @forelse($recentOrders as $item)
-                    <div class="py-3 flex items-center justify-between text-xs">
-                        <div>
-                            <span class="font-bold text-slate-800 block">{{ $item->item_name }}</span>
-                            <span class="text-slate-400">ক্রেতা: {{ $item->order->shipping_name }} • {{ $item->quantity }} {{ $item->unit }}</span>
-                        </div>
-                        <div class="text-right">
-                            <span class="font-bold text-brand-700 block">৳{{ number_format($item->subtotal, 0) }}</span>
-                            @php $itemStatus = $item->item_status ?: 'pending'; @endphp
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ $itemStatus === 'delivered' ? 'bg-emerald-100 text-emerald-800' : ($itemStatus === 'cancelled' ? 'bg-red-100 text-red-800' : 'bg-brand-50 text-brand-700') }}">
-                                {{ __($itemStatus) }}
-                            </span>
-                        </div>
+                @if($active)
+                    <p class="mt-3 text-sm">{{ $daysLeft }} {{ __('Days Left') }} ({{ $farmer->session_expires_at->format('d M, Y') }})</p>
+                    <div class="mt-3 flex gap-2">
+                        <a href="{{ route('farmer.advice.ask') }}" class="btn-mustard flex-1 text-center px-3 py-2.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-comment-dots mr-1"></i> {{ __('Ask an Expert') }}</a>
+                        <a href="{{ route('farmer.chat') }}" class="btn-glass flex-1 text-center px-3 py-2.5 rounded-xl font-bold text-sm"><i class="fa-solid fa-comments mr-1"></i> {{ __('Direct Chat') }}</a>
                     </div>
-                @empty
-                    <p class="text-xs text-slate-400 py-6 text-center italic font-bangla">এখনো কোনো অর্ডার আসেনি।</p>
-                @endforelse
+                @else
+                    <p class="mt-3 text-sm text-brand-50">{{ __('১০০ টাকায় ৭ দিনের পরামর্শ আনলক করুন') }}</p>
+                    <a href="{{ route('farmer.consultation.pass') }}" class="btn-mustard mt-3 block text-center px-4 py-2.5 rounded-xl font-bold"><i class="fa-solid fa-unlock-keyhole mr-1"></i> {{ __('Unlock Pass') }}</a>
+                @endif
             </div>
         </div>
+        <canvas class="paddy-canvas !h-28" data-paddy data-tone="dark" aria-hidden="true"></canvas>
+    </section>
+
+    <!-- Numbers, as four ages of the same plant -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        @foreach([
+            ['sprout', 'মোট তালিকাভুক্ত ফসল', $cropsCount, 'সর্বমোট ফসল'],
+            ['young', 'অনুমোদনের অপেক্ষায়', $pendingCrops, 'প্রশাসক যাচাই করছেন'],
+            ['ripe', 'বাজারে সক্রিয় ফসল', $approvedCrops, 'ভোক্তারা ক্রয় করতে পারছেন'],
+            ['sheaf', 'Total Sales', '৳' . number_format($totalSales, 0), 'সরাসরি বিক্রয়লব্ধ আয়'],
+        ] as [$stage, $label, $value, $note])
+            <x-stat :stage="$stage" :label="__($label)" :value="$value" :note="__($note)" style="--d:{{ $loop->index }}" />
+        @endforeach
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-7">
+        <x-weather-widget :weather="$weather" :district="$weatherDistrict" class="lg:col-span-7 reveal" />
+
+        <!-- Quick actions -->
+        <nav class="lg:col-span-5 grid grid-cols-2 auto-rows-[minmax(9.5rem,1fr)] gap-4 reveal" style="--d:1">
+            @foreach([
+                ['farmer.crops.create', 'transplanting', 'fa-plus', 'নতুন ফসল যোগ করুন'],
+                ['farmer.crops', 'harvest', 'fa-wheat-awn', 'আমার ফসল ইনভেন্টরি'],
+                ['farmer.orders', 'seller', 'fa-basket-shopping', 'আগত অর্ডারসমূহ'],
+                ['farmer.advice', 'leaf', 'fa-user-doctor', 'বিশেষজ্ঞ পরামর্শ ফোরাম'],
+            ] as [$to, $scene, $icon, $label])
+                <a href="{{ route($to) }}" class="photo-tile">
+                    <img src="{{ StockPhoto::scene($scene) }}" alt="">
+                    <span class="absolute inset-x-5 bottom-4 font-bold text-lg leading-snug"><i class="fa-solid {{ $icon }} block mb-1.5 text-xl text-[#ffd75a]"></i>{{ __($label) }}</span>
+                </a>
+            @endforeach
+        </nav>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-7">
+        <!-- Recent Orders -->
+        <section class="glass rounded-[2rem] p-6 sm:p-8 reveal">
+            <div class="flex justify-between items-center gap-4 pb-4 border-b-2 border-dashed border-brand-700/25">
+                <h2 class="text-xl font-bold text-slate-900">{{ __('সাম্প্রতিক প্রাপ্ত অর্ডারসমূহ') }}</h2>
+                <a href="{{ route('farmer.orders') }}" class="text-sm font-bold text-brand-800 hover:underline whitespace-nowrap">{{ __('সব দেখুন') }} <i class="fa-solid fa-arrow-right text-xs"></i></a>
+            </div>
+            @forelse($recentOrders as $item)
+                <div class="py-3.5 flex items-center gap-4 border-b border-brand-700/15 last:border-0">
+                    <img src="{{ $item->photo_url }}" alt="" class="w-14 h-14 rounded-2xl object-cover shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <span class="font-bold text-slate-900 block truncate">{{ $item->item_name }}</span>
+                        <span class="text-sm text-slate-600">{{ __('ক্রেতা') }}: {{ $item->order->shipping_name }} • {{ $item->quantity }} {{ __($item->unit) }}</span>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="font-extrabold text-brand-800 block">৳{{ number_format($item->subtotal, 0) }}</span>
+                        <x-status-badge :status="$item->item_status ?: 'pending'" />
+                    </div>
+                </div>
+            @empty
+                <div class="py-10 text-center text-slate-700">
+                    <i class="fa-solid fa-basket-shopping text-4xl text-brand-600 mb-3"></i>
+                    <p>{{ __('এখনো কোনো অর্ডার আসেনি।') }}</p>
+                </div>
+            @endforelse
+        </section>
 
         <!-- Recent Advice Q&A -->
-        <div class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
-            <div class="flex justify-between items-center pb-3 border-b border-slate-100">
-                <h3 class="text-base font-bold text-slate-900 font-bangla">বিশেষজ্ঞ পরামর্শের প্রশ্নোত্তর</h3>
-                <a href="{{ route('farmer.advice') }}" class="text-xs font-bold text-brand-700 hover:underline font-bangla">সব দেখুন &rarr;</a>
+        <section class="glass rounded-[2rem] p-6 sm:p-8 reveal" style="--d:1">
+            <div class="flex justify-between items-center gap-4 pb-4 border-b-2 border-dashed border-brand-700/25">
+                <h2 class="text-xl font-bold text-slate-900">{{ __('বিশেষজ্ঞ পরামর্শের প্রশ্নোত্তর') }}</h2>
+                <a href="{{ route('farmer.advice') }}" class="text-sm font-bold text-brand-800 hover:underline whitespace-nowrap">{{ __('সব দেখুন') }} <i class="fa-solid fa-arrow-right text-xs"></i></a>
             </div>
-
-            <div class="divide-y divide-slate-100">
-                @forelse($recentAdvice as $adv)
-                    <div class="py-3 text-xs space-y-1">
-                        <div class="flex items-center justify-between">
-                            <strong class="text-slate-800 font-bangla">{{ $adv->crop_name }}: {{ $adv->title }}</strong>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full {{ $adv->status === 'answered' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
-                                {{ $adv->status === 'answered' ? 'উত্তর দেওয়া হয়েছে' : 'অপেক্ষমাণ' }}
+            @forelse($recentAdvice as $adv)
+                <div class="py-4 border-b border-brand-700/15 last:border-0">
+                    <div class="flex items-start gap-4">
+                        <img src="{{ StockPhoto::crop($adv->crop_name) }}" alt="" class="w-14 h-14 rounded-2xl object-cover shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <strong class="text-slate-900">{{ $adv->crop_name }}: {{ $adv->title }}</strong>
+                            <span class="block mt-1 text-xs font-bold {{ $adv->status === 'answered' ? 'text-brand-700' : 'text-[#7a5200]' }}">
+                                <i class="fa-solid {{ $adv->status === 'answered' ? 'fa-circle-check' : 'fa-hourglass-half' }} mr-1"></i>{{ $adv->status === 'answered' ? __('উত্তর দেওয়া হয়েছে') : __('অপেক্ষমাণ') }}
                             </span>
                         </div>
-                        @if($adv->expert_reply)
-                            <p class="text-slate-600 line-clamp-2 italic font-bangla bg-slate-50 p-2 rounded-xl border border-slate-100">
-                                "{{ $adv->expert_reply }}"
-                            </p>
-                        @endif
                     </div>
-                @empty
-                    <p class="text-xs text-slate-400 py-6 text-center italic font-bangla">এখনো কোনো প্রশ্ন করেননি।</p>
-                @endforelse
-            </div>
-        </div>
+                    @if($adv->expert_reply)
+                        <div class="mt-3 text-sm text-slate-700 bg-white/60 p-3.5 rounded-2xl"><p class="line-clamp-2"><i class="fa-solid fa-user-doctor text-brand-700 mr-1.5"></i>{{ $adv->expert_reply }}</p></div>
+                    @endif
+                </div>
+            @empty
+                <div class="py-10 text-center text-slate-700">
+                    <i class="fa-solid fa-comments text-4xl text-brand-600 mb-3"></i>
+                    <p>{{ __('এখনো কোনো প্রশ্ন করেননি।') }}</p>
+                </div>
+            @endforelse
+        </section>
     </div>
 </div>
 @endsection

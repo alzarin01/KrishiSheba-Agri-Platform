@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Support\StockPhoto;
 use Illuminate\Database\Eloquent\Model;
 
 class OrderItem extends Model
@@ -69,5 +70,12 @@ class OrderItem extends Model
     public function farmer()
     {
         return $this->belongsTo(User::class, 'farmer_id');
+    }
+
+    /** Photo of the bought item, also after its listing was deleted. */
+    public function getPhotoUrlAttribute(): string
+    {
+        return $this->product?->photo_url ?? $this->supply?->photo_url
+            ?? ($this->item_type === 'supply' ? StockPhoto::supply($this->item_name) : StockPhoto::crop($this->item_name));
     }
 }

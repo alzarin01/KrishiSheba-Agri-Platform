@@ -13,7 +13,7 @@ class BuyerDashboardController extends Controller
         $buyer = auth()->user();
 
         $orders = Order::where('buyer_id', $buyer->id)
-            ->with('items')
+            ->with(['items.product.category', 'items.supply'])
             ->latest()
             ->take(5)
             ->get();
@@ -34,7 +34,7 @@ class BuyerDashboardController extends Controller
     {
         $buyer = auth()->user();
         $orders = Order::where('buyer_id', $buyer->id)
-            ->with(['items.product', 'items.supply'])
+            ->with(['items.product.category', 'items.supply'])
             ->latest()
             ->paginate(10);
 

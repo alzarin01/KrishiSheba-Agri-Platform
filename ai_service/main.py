@@ -1,222 +1,128 @@
+"""Leaf disease diagnosis by our CNN.
+
+ConvNeXt-Tiny, pre-trained on 400,000+ plant disease photos by Dong et al. (PDDD-PreTrain, Plant
+Phenomics 2023, doi 10.34133/plantphenomics.0054, CC BY 4.0); its last stage and classifier were
+trained by us on field photos of 13 crops, mostly from Bangladesh. See train/README.md.
+Runs with ONNX Runtime, so the server needs neither TensorFlow nor PyTorch.
+"""
+
 import io
+import json
 import os
 from contextlib import asynccontextmanager
 from typing import Optional
 
 import numpy as np
-import tensorflow as tf
+import onnxruntime as ort
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from PIL import Image, UnidentifiedImageError
-from tensorflow.keras.applications.efficientnet import preprocess_input
+from PIL import Image, ImageOps, UnidentifiedImageError
 
-from disease_catalog import DISEASE_CATALOG
+from disease_catalog import CROPS, describe
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MODEL_PATH = os.path.join(BASE_DIR, "models", "plant_disease_efficientnet.keras")
-CLASS_NAMES_PATH = os.path.join(BASE_DIR, "models", "class_names.txt")
-IMAGE_SIZE = (224, 224)
-MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB
+MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+MAX_FILE_BYTES = 10 * 1024 * 1024
+MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
-# Confidence thresholds to avoid hallucinating diagnoses on non-leaf/unclear images
-MIN_CONFIDENCE_PROB = 0.55
-MIN_CLEAR_PROB = 0.70
-MIN_TOP2_MARGIN = 0.15
+# Below these scores the answer is reported as uncertain (chosen on photos kept out of training)
+MIN_PROB = 0.40
+MIN_PROB_KNOWN_CROP = 0.40
 
-state = {
-    "model": None,
-    "class_names": {},
-    "load_error": None,
-}
-
-
-def load_class_names(path: str) -> dict[int, str]:
-    mapping: dict[int, str] = {}
-    with open(path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if ":" in line:
-                idx_str, name = line.split(":", 1)
-                mapping[int(idx_str.strip())] = name.strip()
-    return mapping
+state = {"session": None, "classes": [], "load_error": None}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     try:
-        if not os.path.exists(MODEL_PATH):
-            raise FileNotFoundError(f"Trained Keras model not found at {MODEL_PATH}")
-        if not os.path.exists(CLASS_NAMES_PATH):
-            raise FileNotFoundError(f"Class names file not found at {CLASS_NAMES_PATH}")
-
-        state["class_names"] = load_class_names(CLASS_NAMES_PATH)
-        state["model"] = tf.keras.models.load_model(MODEL_PATH)
-        state["load_error"] = None
+        with open(os.path.join(MODELS, "classes.json"), encoding="utf-8") as f:
+            state["classes"] = json.load(f)
+        state["session"] = ort.InferenceSession(os.path.join(MODELS, "krishi_cnn.onnx"), providers=["CPUExecutionProvider"])
     except Exception as exc:
-        state["model"] = None
         state["load_error"] = str(exc)
     yield
 
 
-app = FastAPI(
-    title="KrishiSheba CNN Plant Disease Diagnosis API",
-    version="1.0.0",
-    lifespan=lifespan,
-)
+app = FastAPI(title="KrishiSheba CNN leaf diagnosis", version="2.0.0", lifespan=lifespan)
 
 
 @app.get("/health")
 def health():
-    loaded = state["model"] is not None
+    loaded = state["session"] is not None
     return {
         "status": "ok" if loaded else "error",
         "model_loaded": loaded,
-        "model_path": MODEL_PATH,
-        "model_architecture": "EfficientNet CNN (TensorFlow/Keras, PlantVillage 38-class)",
-        "num_classes": len(state["class_names"]),
+        "model_architecture": "ConvNeXt-Tiny (PDDD-PreTrain, fine-tuned on field photos)",
+        "num_classes": len(state["classes"]),
+        "crops": sorted(CROPS),
         "load_error": state["load_error"],
     }
 
 
-def format_fallback_metadata(class_key: str) -> dict:
-    parts = class_key.split("___", 1)
-    crop = parts[0].replace("_", " ").replace(",", "")
-    cond = parts[1].replace("_", " ") if len(parts) > 1 else "Unknown"
-    is_healthy = cond.lower() == "healthy"
-    return {
-        "crop": crop,
-        "crop_bn": crop,
-        "is_healthy": is_healthy,
-        "name_en": f"{crop} - {cond}",
-        "name_bn": f"{crop} - {cond}",
-        "symptoms": "Visual leaf pattern matched PlantVillage class features.",
-        "organic": "Consult a KrishiSheba agricultural expert for crop-specific organic guidance.",
-        "chemical": "Consult a verified agronomist before applying chemical sprays.",
-    }
+def views(img: Image.Image) -> np.ndarray:
+    """Several looks at the photo, averaged later. A long narrow photo (a rice leaf) is read piece by piece."""
+    img = ImageOps.exif_transpose(img).convert("RGB")
+    side, length = min(img.size), max(img.size)
+    if length > 1.8 * side:
+        steps = min(6, round(length / side))
+        starts = [round(k * (length - side) / (steps - 1)) for k in range(steps)]
+        boxes = [(a, 0, a + side, side) if img.width > img.height else (0, a, side, a + side) for a in starts]
+        pictures = [img.crop(b) for b in boxes]
+    else:
+        square = ImageOps.fit(img, (side, side), Image.Resampling.BILINEAR)
+        margin = side // 8
+        centre = square.crop((margin, margin, side - margin, side - margin))
+        pictures = [square, centre, ImageOps.mirror(centre)]
+    batch = np.stack([np.asarray(p.resize((224, 224), Image.Resampling.BILINEAR), dtype=np.float32) / 255 for p in pictures])
+    return ((batch - MEAN) / STD).transpose(0, 3, 1, 2)
 
 
 @app.post("/predict")
-async def predict(
-    file: UploadFile = File(...),
-    crop_hint: Optional[str] = Form(None),
-):
-    if state["model"] is None:
-        raise HTTPException(
-            status_code=503,
-            detail=f"AI CNN model is not loaded: {state['load_error'] or 'unavailable'}",
-        )
+async def predict(file: UploadFile = File(...), crop_hint: Optional[str] = Form(None)):
+    if state["session"] is None:
+        raise HTTPException(status_code=503, detail=f"CNN model is not loaded: {state['load_error'] or 'unavailable'}")
 
     contents = await file.read()
-    if not contents:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-    if len(contents) > MAX_FILE_BYTES:
-        raise HTTPException(status_code=400, detail="Image exceeds maximum allowed size (10 MB).")
-
+    if not contents or len(contents) > MAX_FILE_BYTES:
+        raise HTTPException(status_code=400, detail="The file is empty or larger than 10 MB.")
     try:
-        with Image.open(io.BytesIO(contents)) as probe:
-            probe.verify()
-        with Image.open(io.BytesIO(contents)) as img:
-            rgb_img = img.convert("RGB")
+        img = Image.open(io.BytesIO(contents))
+        img.load()
     except (UnidentifiedImageError, OSError, ValueError):
         raise HTTPException(status_code=400, detail="Invalid or unsupported image file.")
+    if min(img.size) < 50:
+        raise HTTPException(status_code=422, detail="The image is too small (at least 50x50 pixels).")
 
-    width, height = rgb_img.size
-    if width < 50 or height < 50:
-        raise HTTPException(
-            status_code=422,
-            detail="Image resolution is too small (minimum 50x50 pixels required for CNN analysis).",
-        )
+    batch = views(img)
+    if float(batch.std()) < 0.05:
+        raise HTTPException(status_code=422, detail="The image is blank.")
 
-    resized = rgb_img.resize(IMAGE_SIZE, Image.Resampling.BILINEAR)
-    arr = np.asarray(resized, dtype=np.float32)
+    logits = state["session"].run(None, {"image": batch})[0].mean(axis=0)
+    known_crop = crop_hint if crop_hint in CROPS else None
+    if known_crop:
+        # The crop is known, so only its own diseases compete.
+        logits = np.array([v if c.startswith(known_crop + "__") else -np.inf for c, v in zip(state["classes"], logits)])
+    probs = np.exp(logits - logits.max())
+    probs /= probs.sum()
 
-    if float(np.std(arr)) < 5.0:
-        raise HTTPException(
-            status_code=422,
-            detail="Uploaded image appears blank or uniform without leaf details.",
-        )
-
-    batch = preprocess_input(np.expand_dims(arr, axis=0))
-    probs = state["model"].predict(batch, verbose=0)[0]
-
-    top_indices = probs.argsort()[-3:][::-1]
-    top_idx = int(top_indices[0])
-    second_idx = int(top_indices[1])
-
-    top_prob = float(probs[top_idx])
-    second_prob = float(probs[second_idx])
-    margin = top_prob - second_prob
-
-    top_predictions = []
-    for idx in top_indices:
-        key = state["class_names"].get(int(idx), f"Class_{idx}")
-        meta = DISEASE_CATALOG.get(key) or format_fallback_metadata(key)
-        top_predictions.append({
-            "class_key": key,
-            "crop": meta["crop"],
-            "name_en": meta["name_en"],
-            "name_bn": meta["name_bn"],
-            "is_healthy": meta["is_healthy"],
-            "confidence": round(float(probs[idx]) * 100, 2),
-        })
-
-    top_key = state["class_names"].get(top_idx, f"Class_{top_idx}")
-    top_meta = DISEASE_CATALOG.get(top_key) or format_fallback_metadata(top_key)
-    confidence_pct = int(round(top_prob * 100))
-
-    # Detect uncertainty: low softmax score or close competing classes
-    is_uncertain = (top_prob < MIN_CONFIDENCE_PROB) or (
-        top_prob < MIN_CLEAR_PROB and margin < MIN_TOP2_MARGIN
-    )
-
-    if is_uncertain:
-        candidates_str = ", ".join(
-            f"{item['name_en']} ({item['confidence']}%)" for item in top_predictions
-        )
-        return {
-            "status": "uncertain",
-            "is_uncertain": True,
-            "is_healthy": False,
-            "predicted_class": top_key,
-            "detected_crop": top_meta["crop"],
-            "disease_name_en": "Uncertain Diagnosis — Unclear or Unsupported Leaf Image",
-            "disease_name_bn": "অনিশ্চিত শনাক্তকরণ — ছবিটি স্পষ্ট নয় অথবা সমর্থিত ফসলের পাতা নয়",
-            "confidence": confidence_pct,
-            "raw_confidence": round(top_prob * 100, 2),
-            "symptoms": (
-                f"The CNN model could not reach a reliable diagnosis (top score: {round(top_prob * 100, 1)}%, "
-                f"candidates: {candidates_str}). This happens if the photo is blurry, shows multiple crops/fruits together, "
-                "contains heavy background clutter, or belongs to a crop outside the 38 PlantVillage classes "
-                "(e.g., Rice or Brinjal)."
-            ),
-            "treatment_organic": (
-                "Retake a clear, well-lit close-up photo of a single leaf against a plain background, or consult a verified KrishiSheba agricultural expert directly."
-            ),
-            "treatment_chemical": (
-                "Do not apply chemical pesticides or fungicides based on an uncertain scan. Confirm the disease with an agricultural expert first."
-            ),
-            "crop_hint": crop_hint,
-            "top_predictions": top_predictions,
-        }
-
-    crop_note = ""
-    if crop_hint and crop_hint not in ("auto", "") and crop_hint.lower() not in top_key.lower():
-        crop_note = (
-            f" Note: You selected crop hint '{crop_hint}', while the CNN visually matched '{top_meta['crop']}'."
-        )
-
+    top = [
+        {**{k: d[k] for k in ("crop", "crop_bn", "name_en", "name_bn", "is_healthy")}, "class_key": key, "confidence": round(float(probs[i]) * 100, 2)}
+        for i in probs.argsort()[-3:][::-1] if probs[i] > 0
+        for key in [state["classes"][i]] for d in [describe(key)]
+    ]
+    best = describe(top[0]["class_key"])
     return {
-        "status": "confident",
-        "is_uncertain": False,
-        "is_healthy": bool(top_meta["is_healthy"]),
-        "predicted_class": top_key,
-        "detected_crop": top_meta["crop"],
-        "disease_name_en": top_meta["name_en"],
-        "disease_name_bn": top_meta["name_bn"],
-        "confidence": confidence_pct,
-        "raw_confidence": round(top_prob * 100, 2),
-        "symptoms": top_meta["symptoms"] + crop_note,
-        "treatment_organic": top_meta["organic"],
-        "treatment_chemical": top_meta["chemical"],
-        "crop_hint": crop_hint,
-        "top_predictions": top_predictions,
+        "is_uncertain": top[0]["confidence"] < 100 * (MIN_PROB_KNOWN_CROP if known_crop else MIN_PROB),
+        "is_healthy": best["is_healthy"],
+        "predicted_class": top[0]["class_key"],
+        "detected_crop": best["crop"],
+        "detected_crop_bn": best["crop_bn"],
+        "crop_was_given": bool(known_crop),
+        "disease_name_en": best["name_en"],
+        "disease_name_bn": best["name_bn"],
+        "cause": best["cause"],
+        "confidence": round(top[0]["confidence"]),
+        "symptoms": best["symptoms"], "symptoms_bn": best["symptoms_bn"],
+        "treatment_organic": best["organic"], "treatment_organic_bn": best["organic_bn"],
+        "treatment_chemical": best["chemical"], "treatment_chemical_bn": best["chemical_bn"],
+        "top_predictions": top,
     }

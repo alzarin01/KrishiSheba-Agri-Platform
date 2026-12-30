@@ -3,10 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\Article;
@@ -14,6 +10,8 @@ use App\Models\MarketPrice;
 use App\Models\Supply;
 use App\Models\User;
 use App\Models\AiDiagnosis;
+use App\Services\LeafDoctor;
+use App\Services\WeatherService;
 
 class HomeController extends Controller
 {
@@ -22,7 +20,7 @@ class HomeController extends Controller
         $featuredCrops = Product::where('status', 'approved')
             ->with(['farmer', 'category'])
             ->latest()
-            ->take(8)
+            ->take(12)
             ->get();
 
         $categories = Category::withCount(['products' => function($q) {
@@ -35,13 +33,14 @@ class HomeController extends Controller
             ->take(3)
             ->get();
 
-        $marketPrices = MarketPrice::latest('price_date')
-            ->take(6)
+        $marketPrices = MarketPrice::latestPerMarket()
+            ->latest('price_date')
+            ->take(8)
             ->get();
 
         $featuredSupplies = Supply::where('is_active', true)
             ->latest()
-            ->take(4)
+            ->take(5)
             ->get();
 
         $stats = [
@@ -49,6 +48,7 @@ class HomeController extends Controller
             'total_buyers' => User::where('role', 'buyer')->count(),
             'total_crops' => Product::where('status', 'approved')->count(),
             'total_experts' => User::where('role', 'expert')->count(),
+            'selling_farmers' => Product::where('status', 'approved')->distinct()->count('farmer_id'),
         ];
 
         return view('home', compact('featuredCrops', 'categories', 'latestArticles', 'marketPrices', 'featuredSupplies', 'stats'));
@@ -62,87 +62,13 @@ class HomeController extends Controller
         return redirect()->back();
     }
 
-    public function weather(Request $request)
+    public function weather(Request $request, WeatherService $service)
     {
-        $selectedDistrict = $request->get('district', 'Bogura');
+        $districts = config('districts');
+        $selectedDistrict = WeatherService::resolveDistrict($request->get('district', auth()->user()?->district));
+        $weather = $service->forecast($selectedDistrict);
 
-        // Bangladesh district agricultural weather profiles
-        $districts = [
-            'Bogura' => [
-                'temp' => 29, 'condition_en' => 'Partly Cloudy', 'condition_bn' => 'আংশিক মেঘলা',
-                'humidity' => 68, 'rainfall' => '15%', 'wind' => '12 km/h',
-                'advisory_en' => 'Favorable weather for potato sowing and vegetable weeding. Morning dew may promote fungal growth, inspect foliage.',
-                'advisory_bn' => 'আলু রোপণ ও রবি সবজি নিড়ানোর জন্য অনুকূল আবহাওয়া। ভোরের কুয়াশায় ছত্রাক সংক্রমণের ঝুঁকি রয়েছে, নিয়মিত পরিদর্শন করুন।',
-                'icon' => 'fa-cloud-sun'
-            ],
-            'Dinajpur' => [
-                'temp' => 28, 'condition_en' => 'Sunny', 'condition_bn' => 'রৌদ্রোজ্জ্বল',
-                'humidity' => 60, 'rainfall' => '5%', 'wind' => '10 km/h',
-                'advisory_en' => 'Ideal time for drying paddy grains. Maintain light irrigation in wheat and mustard fields.',
-                'advisory_bn' => 'ধান শুকানো ও মাড়াইয়ের উপযুক্ত সময়। গম ও সরিষার জমিতে পরিমিত সেচ প্রদান করুন।',
-                'icon' => 'fa-sun'
-            ],
-            'Rajshahi' => [
-                'temp' => 31, 'condition_en' => 'Clear Sky', 'condition_bn' => 'পরিষ্কার আকাশ',
-                'humidity' => 55, 'rainfall' => '0%', 'wind' => '14 km/h',
-                'advisory_en' => 'Pruning and organic fertilization recommended for mango orchards.',
-                'advisory_bn' => 'আম বাগানে সুষম জৈব সার প্রয়োগ ও হালকা ডালপালা ছাঁটাইয়ের উপযুক্ত সময়।',
-                'icon' => 'fa-sun'
-            ],
-            'Rangpur' => [
-                'temp' => 27, 'condition_en' => 'Light Breeze', 'condition_bn' => 'মৃদু হাওয়া',
-                'humidity' => 70, 'rainfall' => '10%', 'wind' => '9 km/h',
-                'advisory_en' => 'Prepare seedbeds for Boro rice seedling nursery.',
-                'advisory_bn' => 'বোরো ধানের চারা তৈরির জন্য বীজতলা প্রস্তুতির কাজ শুরু করতে পারেন।',
-                'icon' => 'fa-wind'
-            ],
-            'Dhaka' => [
-                'temp' => 30, 'condition_en' => 'Hazy Sunshine', 'condition_bn' => 'কুয়াশাচ্ছন্ন রোদ',
-                'humidity' => 65, 'rainfall' => '10%', 'wind' => '11 km/h',
-                'advisory_en' => 'Urban rooftop farms should apply liquid organic compost and maintain soil moisture.',
-                'advisory_bn' => 'ছাদবাগান ও নার্সারিতে তরল জৈব সার ও প্রয়োজনীয় আর্দ্রতা বজায় রাখুন।',
-                'icon' => 'fa-smog'
-            ],
-            'Cumilla' => [
-                'temp' => 29, 'condition_en' => 'Scattered Clouds', 'condition_bn' => 'বিক্ষিপ্ত মেঘ',
-                'humidity' => 74, 'rainfall' => '25%', 'wind' => '13 km/h',
-                'advisory_en' => 'Light rain expected. Ensure proper drainage channels in winter vegetable plots.',
-                'advisory_bn' => 'হালকা বৃষ্টির সম্ভাবনা আছে। শীতকালীন সবজির জমিতে পানি নিষ্কাশন ব্যবস্থা নিশ্চিত করুন।',
-                'icon' => 'fa-cloud-rain'
-            ],
-            'Sylhet' => [
-                'temp' => 26, 'condition_en' => 'Overcast with Drizzle', 'condition_bn' => 'গুঁড়ি গুঁড়ি বৃষ্টি',
-                'humidity' => 82, 'rainfall' => '40%', 'wind' => '15 km/h',
-                'advisory_en' => 'Tea gardens require drainage maintenance. Delay pesticide sprays until rain stops.',
-                'advisory_bn' => 'চা বাগানে পানি নিষ্কাশন তদারকি করুন। বৃষ্টি থামার আগে কোনো বালাইনাশক স্প্রে করবেন না।',
-                'icon' => 'fa-cloud-showers-heavy'
-            ],
-            'Jashore' => [
-                'temp' => 30, 'condition_en' => 'Pleasant Sunshine', 'condition_bn' => 'মনোরম রোদ',
-                'humidity' => 62, 'rainfall' => '5%', 'wind' => '10 km/h',
-                'advisory_en' => 'Commercial flower and vegetable harvesting can proceed safely.',
-                'advisory_bn' => 'বাণিজ্যিক ফুল চাষ ও শীতকালীন শাকসবজি বাজারজাত করার চমৎকার সময়।',
-                'icon' => 'fa-sun'
-            ],
-            'Mymensingh' => [
-                'temp' => 28, 'condition_en' => 'Mild Foggy Morning', 'condition_bn' => 'হালকা কুয়াশা',
-                'humidity' => 72, 'rainfall' => '10%', 'wind' => '8 km/h',
-                'advisory_en' => 'Aman rice harvesting at peak. Keep harvested bundles elevated from damp soil.',
-                'advisory_bn' => 'আমন ধান কাটার ধুম চলছে। ভেজা মাটিতে ধান ফেলে রাখবেন না, মাচায় রাখুন।',
-                'icon' => 'fa-cloud-sun'
-            ],
-            'Barishal' => [
-                'temp' => 29, 'condition_en' => 'Coastal Humid', 'condition_bn' => 'উপকূলীয় আর্দ্র',
-                'humidity' => 78, 'rainfall' => '20%', 'wind' => '16 km/h',
-                'advisory_en' => 'Check betel leaf (Paan) boroj for leaf rot disease caused by high humidity.',
-                'advisory_bn' => 'পান বরজে পাতা পচা রোগের লক্ষণ পর্যবেক্ষণ করুন এবং আক্রান্ত পাতা দ্রুত সরিয়ে ফেলুন।',
-                'icon' => 'fa-water'
-            ],
-        ];
-
-        $weatherData = $districts[$selectedDistrict] ?? $districts['Bogura'];
-
-        return view('weather', compact('districts', 'selectedDistrict', 'weatherData'));
+        return view('weather', compact('districts', 'selectedDistrict', 'weather'));
     }
 
     public function marketPrices(Request $request)
@@ -163,10 +89,39 @@ class HomeController extends Controller
             });
         }
 
-        $marketPrices = $query->latest('price_date')->paginate(15);
+        $marketPrices = $query->latestPerMarket()->orderBy('crop_name_en')->paginate(15)->withQueryString();
         $districts = MarketPrice::select('district')->distinct()->pluck('district');
 
-        return view('market-prices', compact('marketPrices', 'districts'));
+        $latestDate = MarketPrice::max('price_date');
+
+        // Average of the newest prices, one row per crop and district.
+        $averages = MarketPrice::latestPerMarket()
+            ->selectRaw('crop_name_en, min(crop_name_bn) as crop_name_bn, district, unit, avg(wholesale_price) as wholesale, avg(retail_price) as retail, count(*) as markets')
+            ->when($request->filled('district'), fn ($q) => $q->where('district', $request->district))
+            ->groupBy('crop_name_en', 'district', 'unit')
+            ->orderBy('district')
+            ->get();
+
+        // 30-day trend of one crop, averaged over the selected markets.
+        $crops = MarketPrice::select('crop_name_en')->selectRaw('min(crop_name_bn) as crop_name_bn')
+            ->when($request->filled('district'), fn ($q) => $q->where('district', $request->district))
+            ->groupBy('crop_name_en')->orderBy('crop_name_en')->get();
+        $chartCrop = $crops->firstWhere('crop_name_en', $request->get('crop')) ?? $crops->first();
+        $history = !$chartCrop ? collect() : MarketPrice::where('crop_name_en', $chartCrop->crop_name_en)
+            ->when($request->filled('district'), fn ($q) => $q->where('district', $request->district))
+            ->where('price_date', '>=', now()->subDays(30)->startOfDay())
+            ->orderBy('price_date')
+            ->get()
+            ->groupBy(fn ($p) => $p->price_date->format('Y-m-d'))
+            ->map(fn ($rows, $date) => [
+                'date' => $date,
+                'wholesale' => round((float) $rows->avg('wholesale_price'), 2),
+                'retail' => round((float) $rows->avg('retail_price'), 2),
+                'unit' => $rows->first()->unit,
+            ])
+            ->values();
+
+        return view('market-prices', compact('marketPrices', 'districts', 'latestDate', 'averages', 'crops', 'chartCrop', 'history'));
     }
 
     public function aiScanner()
@@ -178,7 +133,7 @@ class HomeController extends Controller
         return view('ai-scanner', compact('recentScans'));
     }
 
-    public function processAiScan(Request $request)
+    public function processAiScan(Request $request, LeafDoctor $doctor)
     {
         $request->validate([
             'leaf_image' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
@@ -199,99 +154,62 @@ class HomeController extends Controller
         ]);
 
         $cropHint = $request->input('crop_type', 'auto');
-        $uploadedFile = $request->file('leaf_image');
+        $locale = app()->getLocale() === 'bn' ? 'bn' : 'en';
+        $file = $request->file('leaf_image');
+        $path = $file->getRealPath();
 
-        Storage::disk('public')->makeDirectory('ai_scans');
-        $imagePath = $uploadedFile->store('ai_scans', 'public');
-        $fullPath = Storage::disk('public')->path($imagePath);
-
-        $aiBaseUrl = rtrim((string) config('services.ai_service.url', 'http://127.0.0.1:8001'), '/');
-        $timeout = (int) config('services.ai_service.timeout', 20);
-
-        try {
-            $response = Http::timeout($timeout)
-                ->acceptJson()
-                ->attach(
-                    'file',
-                    fopen($fullPath, 'rb'),
-                    $uploadedFile->getClientOriginalName() ?: 'leaf.jpg'
-                )
-                ->post("{$aiBaseUrl}/predict", [
-                    'crop_hint' => $cropHint,
-                ]);
-        } catch (ConnectionException $e) {
-            Storage::disk('public')->delete($imagePath);
-            Log::error('AI CNN service connection failed: ' . $e->getMessage());
-
-            return back()->withInput()->with('error', app()->getLocale() === 'bn'
-                ? 'এআই রোগ নির্ণয় সার্ভিস (FastAPI TensorFlow CNN) বর্তমানে সংযুক্ত নয়। অনুগ্রহ করে এআই সার্ভিস চালু করুন অথবা সরাসরি কৃষি বিশেষজ্ঞের পরামর্শ নিন।'
-                : 'The AI CNN disease detection service is currently unavailable. Please ensure the FastAPI TensorFlow service is running or consult an agricultural expert.');
-        } catch (\Throwable $e) {
-            Storage::disk('public')->delete($imagePath);
-            Log::error('AI CNN request error: ' . $e->getMessage());
-
-            return back()->withInput()->with('error', app()->getLocale() === 'bn'
-                ? 'ছবি বিশ্লেষণের সময় একটি ত্রুটি ঘটেছে। আবার চেষ্টা করুন।'
-                : 'An unexpected error occurred while contacting the AI diagnosis service.');
+        $online = $doctor->online($path, $cropHint, $locale);
+        if (($online['status'] ?? null) === 'not_plant') {
+            return back()->withInput()->with('error', __('ছবিতে গাছের কোনো পাতা, ফল বা ডাল পাওয়া যায়নি। আক্রান্ত অংশের কাছ থেকে তোলা ছবি দিন।'));
         }
 
-        if ($response->status() === 400 || $response->status() === 422) {
-            Storage::disk('public')->delete($imagePath);
-            $detail = $response->json('detail') ?: 'Invalid or unsupported leaf image.';
-            return back()->withInput()->with('error', $detail);
+        // The CNN knows 13 crops. For any other plant it would only guess, so it is not asked.
+        $crop = isset(LeafDoctor::CROPS[$cropHint]) ? $cropHint : LeafDoctor::cropKey($online['crop_en'] ?? '');
+        $cnn = $online && !$crop ? null : $doctor->cnn($path, $file->getClientOriginalName() ?: 'leaf.jpg', $crop);
+        if (!$online && !$cnn) {
+            return back()->withInput()->with('error', __('রোগ নির্ণয় এখন করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন অথবা কৃষি বিশেষজ্ঞকে জিজ্ঞেস করুন।'));
         }
 
-        if (!$response->successful()) {
-            Storage::disk('public')->delete($imagePath);
-            $detail = $response->json('detail') ?: 'AI model prediction failed.';
-            Log::error('AI CNN service HTTP error ' . $response->status() . ': ' . $detail);
+        $imagePath = $file->store('ai_scans', 'public');
 
-            return back()->withInput()->with('error', app()->getLocale() === 'bn'
-                ? "এআই মডেল থেকে ফলাফল পাওয়া যায়নি: {$detail}"
-                : "AI model prediction error: {$detail}");
-        }
+        // The online model answers when it can; the CNN is shown beside it, or answers alone.
+        $diagnosis = AiDiagnosis::create(['user_id' => auth()->id(), 'image_path' => $imagePath] + ($online ? [
+            'engine' => 'online',
+            'certainty' => $online['certainty'],
+            'crop_type' => $locale === 'bn' ? $online['crop_bn'] : $online['crop_en'],
+            'disease_name_en' => $online['disease_en'],
+            'disease_name_bn' => $online['disease_bn'],
+            'confidence' => 0,
+            'symptoms' => $online['symptoms'],
+            'treatment_organic' => $online['organic'],
+            'treatment_chemical' => $online['chemical'],
+        ] : [
+            'engine' => 'cnn',
+            'crop_type' => $cnn[$locale === 'bn' ? 'detected_crop_bn' : 'detected_crop'],
+            'disease_name_en' => $cnn['disease_name_en'],
+            'disease_name_bn' => $cnn['disease_name_bn'] ?? $cnn['disease_name_en'],
+            'confidence' => (int) round((float) $cnn['confidence']),
+            'symptoms' => $cnn[$locale === 'bn' ? 'symptoms_bn' : 'symptoms'],
+            'treatment_organic' => $cnn[$locale === 'bn' ? 'treatment_organic_bn' : 'treatment_organic'],
+            'treatment_chemical' => $cnn[$locale === 'bn' ? 'treatment_chemical_bn' : 'treatment_chemical'],
+        ]));
 
-        $data = $response->json();
-        if (!is_array($data) || !isset($data['disease_name_en'], $data['confidence'])) {
-            Storage::disk('public')->delete($imagePath);
-            return back()->withInput()->with('error', app()->getLocale() === 'bn'
-                ? 'এআই সার্ভিস থেকে অপ্রত্যাশিত তথ্য পাওয়া গেছে।'
-                : 'Received an unexpected response format from the AI service.');
-        }
-
-        $detectedCrop = $data['detected_crop'] ?? ($cropHint ?: 'unknown');
-
-        $diagnosis = AiDiagnosis::create([
-            'user_id' => auth()->id(),
-            'crop_type' => $detectedCrop,
-            'disease_name_en' => $data['disease_name_en'],
-            'disease_name_bn' => $data['disease_name_bn'] ?? $data['disease_name_en'],
-            'confidence' => (int) round((float) $data['confidence']),
-            'image_path' => $imagePath,
-            'symptoms' => $data['symptoms'] ?? null,
-            'treatment_organic' => $data['treatment_organic'] ?? null,
-            'treatment_chemical' => $data['treatment_chemical'] ?? null,
-        ]);
-
-        $isUncertain = (bool) ($data['is_uncertain'] ?? false);
-        $flashMsg = $isUncertain
-            ? (app()->getLocale() === 'bn'
-                ? 'এআই বিশ্লেষণ সম্পন্ন হয়েছে, তবে ছবিটি স্পষ্ট বা নিশ্চিত নয়। নিচের নির্দেশনা দেখুন।'
-                : 'AI analysis complete, but the prediction has low confidence. Please review the guidance below.')
-            : (app()->getLocale() === 'bn'
-                ? 'এআই CNN বিশ্লেষণ সফলভাবে সম্পন্ন হয়েছে! ফলাফল নিচে দেখুন।'
-                : 'TensorFlow CNN diagnosis complete! Detailed results are displayed below.');
+        $isUncertain = $online
+            ? $online['status'] === 'uncertain' || $online['certainty'] === 'low'
+            : $cnn['is_uncertain'] || $cropHint === 'other';
 
         return redirect()->route('ai.scanner')
             ->with('scanResult', $diagnosis)
             ->with('scanMeta', [
-                'status' => $data['status'] ?? 'confident',
                 'is_uncertain' => $isUncertain,
-                'is_healthy' => (bool) ($data['is_healthy'] ?? false),
-                'predicted_class' => $data['predicted_class'] ?? null,
-                'raw_confidence' => $data['raw_confidence'] ?? $data['confidence'],
-                'top_predictions' => $data['top_predictions'] ?? [],
+                'online_busy' => !$online && LeafDoctor::onlineEnabled(),
+                'is_healthy' => $online ? $online['status'] === 'healthy' : (bool) ($cnn['is_healthy'] ?? false),
+                'cause' => $online['cause'] ?? $cnn['cause'] ?? null,
+                'alternatives' => $online['alternatives'] ?? [],
+                'cnn' => $cnn ? array_intersect_key($cnn, array_flip(['disease_name_en', 'disease_name_bn', 'confidence', 'is_uncertain', 'crop_was_given', 'top_predictions'])) : null,
             ])
-            ->with($isUncertain ? 'warning' : 'success', $flashMsg);
+            ->with($isUncertain ? 'warning' : 'success', $isUncertain
+                ? __('ছবিটি দেখা হয়েছে, তবে ফলাফল নিশ্চিত নয়। নিচের পরামর্শ দেখুন।')
+                : __('ছবিটি দেখা হয়েছে। ফলাফল নিচে দেখুন।'));
     }
 }

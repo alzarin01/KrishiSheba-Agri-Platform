@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Support\StockPhoto;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
@@ -55,6 +56,12 @@ class Product extends Model
         return asset('storage/' . $path);
     }
 
+    /** The uploaded photo, or a representative one of the same crop. */
+    public function getPhotoUrlAttribute(): string
+    {
+        return $this->image_url ?? StockPhoto::crop("{$this->name_en} {$this->name_bn}", $this->category?->slug);
+    }
+
     public function farmer()
     {
         return $this->belongsTo(User::class, 'farmer_id');
@@ -72,7 +79,7 @@ class Product extends Model
 
     public function averageRating(): float
     {
-        return (float) ($this->reviews()->avg('rating') ?? 5.0);
+        return (float) ($this->reviews()->avg('rating') ?? 0);
     }
 
     public function isApproved(): bool

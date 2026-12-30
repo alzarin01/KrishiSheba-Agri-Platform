@@ -31,6 +31,22 @@ return [
         ],
     ],
 
+    // Payment gateway. Leave the store ID empty to accept manual bKash/Nagad TrxID only.
+    'sslcommerz' => [
+        'store_id' => env('SSLCZ_STORE_ID'),
+        'store_password' => env('SSLCZ_STORE_PASSWORD'),
+        'sandbox' => env('SSLCZ_SANDBOX', true),
+    ],
+
+    // Online half of the leaf scanner. Key: https://aistudio.google.com/apikey (has a free tier)
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        // Tried in order: the next answers when one is busy or over its limit
+        'models' => explode(',', env('GEMINI_MODELS', 'gemini-helium,gemini-3-flash-preview,gemini-3.6-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite')),
+        'thinking' => env('GEMINI_THINKING', 'low'),
+        'timeout' => env('GEMINI_TIMEOUT', 12),
+    ],
+
     'ai_service' => [
         'url' => env('AI_SERVICE_URL', 'http://127.0.0.1:8001'),
         'timeout' => env('AI_SERVICE_TIMEOUT', 20),

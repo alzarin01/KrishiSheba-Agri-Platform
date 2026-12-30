@@ -3,82 +3,48 @@
 @section('title', __('Buyer Dashboard') . ' - KrishiSheba')
 
 @section('content')
-<div class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-    
-    <!-- Welcome Header -->
-    <div class="bg-gradient-to-r from-emerald-900 to-brand-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-        <div class="space-y-1">
-            <span class="bg-white/20 px-3 py-1 rounded-full text-xs font-bold text-brand-200">
-                ক্রেতা ড্যাশবোর্ড • {{ $buyer->district }}
-            </span>
-            <h1 class="text-2xl sm:text-3xl font-black font-bangla">
-                {{ app()->getLocale() === 'bn' ? "স্বাগতম, {$buyer->name}" : "Welcome, {$buyer->name}" }}
-            </h1>
-            <p class="text-xs text-brand-200 font-bangla">
-                কৃষকের সরাসরি ফসল ক্রয়ের মাধ্যমে আপনি কৃষকের মুখে হাসি ফোটাচ্ছেন।
-            </p>
-        </div>
+@php $bn = app()->getLocale() === 'bn'; @endphp
+<div class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-7 font-bangla">
+    <x-banner scene="seller" focus="50% 28%"
+        :note="__('ক্রেতা ড্যাশবোর্ড') . ' • ' . __($buyer->district)"
+        :title="$bn ? 'স্বাগতম, ' . $buyer->name : 'Welcome, ' . $buyer->name"
+        :subtitle="__('কৃষকের সরাসরি ফসল ক্রয়ের মাধ্যমে আপনি কৃষকের মুখে হাসি ফোটাচ্ছেন।')">
+        <a href="{{ route('marketplace.index') }}" class="btn-mustard inline-block px-7 py-4 rounded-2xl font-bold"><i class="fa-solid fa-basket-shopping mr-1.5"></i> {{ __('Marketplace') }}</a>
+    </x-banner>
 
-        <div class="flex gap-2">
-            <a href="{{ route('marketplace.index') }}" class="px-5 py-3 rounded-2xl bg-white text-brand-950 font-bold text-xs shadow-md font-bangla">
-                <i class="fa-solid fa-basket-shopping mr-1.5"></i> {{ __('Marketplace') }}
-            </a>
-            <a href="{{ route('buyer.orders') }}" class="px-5 py-3 rounded-2xl bg-brand-800 text-white font-bold text-xs shadow-md font-bangla">
-                <i class="fa-solid fa-box mr-1.5"></i> {{ __('My Orders') }}
-            </a>
-        </div>
-    </div>
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <x-stat stage="young" :label="__('চলমান অর্ডার')" :value="$pendingOrders" :note="__('প্রক্রিয়াধীন / ডেলিভারিতে')" />
+        <x-stat stage="ripe" :label="__('মোট সম্পন্ন অর্ডার')" :value="$totalOrders" :note="__('সফলভাবে প্রাপ্ত খাদ্যপণ্য')" style="--d:1" />
+        <x-stat stage="sheaf" :label="__('মোট ক্রয় ব্যয়')" :value="'৳' . number_format($totalSpent, 0)" :note="__('সরাসরি কৃষকের প্রাপ্ত আয়')" style="--d:2" />
+    </section>
 
-    <!-- Metrics -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm">
-            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block font-bangla">মোট ক্রয় ব্যয়</span>
-            <strong class="text-3xl font-black text-brand-700 mt-2 block">৳{{ number_format($totalSpent, 0) }}</strong>
-            <span class="text-[11px] text-slate-400 block mt-1">সরাসরি কৃষকের প্রাপ্ত আয়</span>
-        </div>
-
-        <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm">
-            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block font-bangla">মোট সম্পন্ন অর্ডার</span>
-            <strong class="text-3xl font-black text-slate-900 mt-2 block">{{ $totalOrders }}</strong>
-            <span class="text-[11px] text-slate-400 block mt-1">সফলভাবে প্রাপ্ত খাদ্যপণ্য</span>
-        </div>
-
-        <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm">
-            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block font-bangla">চলমান অর্ডার</span>
-            <strong class="text-3xl font-black text-amber-600 mt-2 block">{{ $pendingOrders }}</strong>
-            <span class="text-[11px] text-slate-400 block mt-1">প্রক্রিয়াধীন / ডেলিভারিতে</span>
-        </div>
-    </div>
-
-    <!-- Recent Orders -->
-    <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-4">
-        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
-            <h3 class="text-base font-bold text-slate-900 font-bangla">সাম্প্রতিক অর্ডারসমূহ</h3>
-            <a href="{{ route('buyer.orders') }}" class="text-xs font-bold text-brand-700 hover:underline font-bangla">সকল অর্ডার &rarr;</a>
-        </div>
-
-        <div class="divide-y divide-slate-100">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-7">
+        <section class="lg:col-span-8 glass rounded-[2rem] p-6 sm:p-8 reveal">
+            <x-panel-head :title="__('সাম্প্রতিক অর্ডারসমূহ')" :href="route('buyer.orders')" :link="__('সকল অর্ডার')" />
             @forelse($orders as $ord)
-                <div class="py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                    <div>
-                        <strong class="text-brand-800 font-mono text-xs block">{{ $ord->order_number }}</strong>
-                        <span class="text-xs text-slate-500 font-bangla">{{ $ord->items->count() }} টি পণ্য • ৳{{ number_format($ord->grand_total, 0) }}</span>
-                        <span class="text-[10px] text-slate-400 block">{{ $ord->created_at->format('d M, Y h:i A') }}</span>
-                    </div>
-
-                    <div class="flex items-center gap-3">
-                        <span class="px-3 py-1 rounded-full text-xs font-bold uppercase {{ $ord->order_status === 'delivered' ? 'bg-emerald-100 text-emerald-800' : ($ord->order_status === 'cancelled' ? 'bg-red-100 text-red-800' : 'bg-brand-50 text-brand-700') }}">
-                            {{ __($ord->order_status) }}
-                        </span>
-                        <a href="{{ route('order.tracking', $ord->id) }}" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 text-xs font-bold transition font-bangla">
-                            {{ __('Track Order') }}
-                        </a>
-                    </div>
-                </div>
+                <a href="{{ route('order.tracking', $ord->id) }}" class="group py-4 px-2 -mx-2 rounded-2xl flex items-center gap-4 hover:bg-white/60 transition">
+                    <span class="flex shrink-0">
+                        @foreach($ord->items->take(3) as $item)
+                            <img src="{{ $item->photo_url }}" alt="" class="w-14 h-14 rounded-2xl object-cover border-2 border-white {{ $loop->first ? '' : '-ml-7' }}">
+                        @endforeach
+                    </span>
+                    <span class="flex-1 min-w-0">
+                        <strong class="block text-slate-900 truncate">{{ $ord->items->pluck('item_name')->join(', ') }}</strong>
+                        <span class="block text-xs text-slate-600">{{ $ord->order_number }} • {{ $ord->created_at->format('d M, Y') }}</span>
+                    </span>
+                    <span class="text-right shrink-0"><strong class="block text-lg font-extrabold text-brand-800">৳{{ number_format($ord->grand_total, 0) }}</strong><x-status-badge :status="$ord->order_status" /></span>
+                    <i class="fa-solid fa-chevron-right text-brand-700 group-hover:translate-x-1 transition hidden sm:block"></i>
+                </a>
             @empty
-                <p class="text-xs text-slate-400 py-8 text-center italic font-bangla">আপনি এখনো কোনো অর্ডার করেননি।</p>
+                <x-empty icon="fa-basket-shopping" :text="__('আপনি এখনো কোনো অর্ডার করেননি।')" />
             @endforelse
-        </div>
+        </section>
+
+        <nav class="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 auto-rows-[minmax(9.5rem,1fr)] gap-4 reveal" style="--d:1">
+            <x-nav-tile :href="route('buyer.orders')" scene="river" icon="fa-box" :label="__('My Orders')" />
+            <x-nav-tile :href="route('market.prices')" scene="brinjal-pickers" icon="fa-chart-line" :label="__('Market Prices')" />
+            <x-nav-tile :href="route('supplies.index')" scene="transplanting" icon="fa-tractor" :label="__('Supplies')" class="col-span-2 lg:col-span-1" />
+        </nav>
     </div>
 </div>
 @endsection

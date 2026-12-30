@@ -15,6 +15,8 @@ class AiDiagnosis extends Model
         'disease_name_en',
         'disease_name_bn',
         'confidence',
+        'engine',
+        'certainty',
         'image_path',
         'symptoms',
         'treatment_organic',

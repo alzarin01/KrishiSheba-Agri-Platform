@@ -13,7 +13,6 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
@@ -23,8 +22,6 @@ use Tests\TestCase;
 
 class KrishiShebaVerificationTest extends TestCase
 {
-    use DatabaseTransactions;
-
     private function fakePngUpload(string $filename = 'test.png'): UploadedFile
     {
         // Valid 1x1 transparent PNG binary (works without PHP GD extension)
@@ -44,6 +41,7 @@ class KrishiShebaVerificationTest extends TestCase
             'password_confirmation' => 'secret123',
             'role' => 'buyer',
             'phone' => '01799887766',
+            'nid' => '1234567890',
             'district' => 'Dhaka',
         ]);
         $resp->assertRedirect(route('buyer.dashboard'));
@@ -69,8 +67,10 @@ class KrishiShebaVerificationTest extends TestCase
         $this->assertTrue(is_dir(public_path('storage')) || is_link(public_path('storage')));
 
         // Existing product with image in DB must expose a valid image_url and render in marketplace
-        $existingBean = Product::whereNotNull('image')->where('status', 'approved')->first();
-        $this->assertNotNull($existingBean);
+        // (the seeder adds no photos, so attach one on a fake disk)
+        Storage::fake('public');
+        $existingBean = Product::where('status', 'approved')->latest()->firstOrFail();
+        $existingBean->update(['image' => $this->fakePngUpload()->store('crops', 'public')]);
         $this->assertNotNull($existingBean->image_url);
         $this->get('/marketplace')->assertStatus(200)->assertSee($existingBean->image_url, false);
         $this->get('/marketplace/' . $existingBean->id)->assertStatus(200)->assertSee($existingBean->image_url, false);
@@ -284,9 +284,9 @@ class KrishiShebaVerificationTest extends TestCase
         // Buyer sees independent item statuses in order tracking
         $this->actingAs($buyer)->get("/orders/{$order->id}/tracking")
             ->assertStatus(200)
-            ->assertSee('Delivered')
-            ->assertSee('Shipped')
-            ->assertSee('Confirmed');
+            ->assertSee(__('Delivered'))
+            ->assertSee(__('Shipped'))
+            ->assertSee(__('Confirmed'));
 
         // Once Farmer B and Farmer C also deliver, overall order becomes delivered
         $this->actingAs($farmerB)->post("/farmer/order-items/{$itemB->id}/status", ['item_status' => 'delivered']);

@@ -1,0 +1,128 @@
+[
+ {
+  "name": "PDDD-PreTrain (ConvNeXt-Tiny)",
+  "by": "Dong et al., Plant Phenomics, 2023",
+  "license": "CC BY 4.0",
+  "url": "https://doi.org/10.34133/plantphenomics.0054",
+  "use": "model"
+ },
+ {
+  "name": "Dhan-Shomadhan: A Dataset of Rice Leaf Disease Classification for Bangladeshi Local Rice",
+  "by": "Md Fahad Hossain, Sheikh  Abujar, Sheak Rashed Haider  Noori et al.",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/znsxdctwtt/1",
+  "use": "rice"
+ },
+ {
+  "name": "Rice Leaf Disease Image Samples",
+  "by": "prabira Kumar sethy",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/fwcj7stb8r/2",
+  "use": "rice"
+ },
+ {
+  "name": "Potato Leaf Disease Dataset in Uncontrolled Environment",
+  "by": "Nabila Husna Shabrina, Siwi Indarti, Rina Maharani et al.",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/ptz377bwb8/1",
+  "use": "potato"
+ },
+ {
+  "name": "Tomato Leaf Disease Classification Dataset",
+  "by": "Nure Alam Siddiki Rachin, Nasim Mahmud Likhon",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/jttrv2w27r/2",
+  "use": "tomato"
+ },
+ {
+  "name": "Plant Leaf Freshness and Disease Detection Dataset From Bangladesh",
+  "by": "Mohammad Rifat Ahmmad Rashid, Taslima Khan  Tarin, Raka  Kamara et al.",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/n67gctmjyj/3",
+  "use": "brinjal, tomato, cauliflower, cucumber, gourds"
+ },
+ {
+  "name": "Chili Plant Leaf Disease and Growth Stage Dataset from Bangladesh",
+  "by": "Md Asraful Sharker Nirob, A K M FAZLUL KOBIR  SIAM, Prayma Bishshash et al.",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/w9mr3vf56s/1",
+  "use": "chili"
+ },
+ {
+  "name": "MLD24: An image dataset for mango leaf disease detection",
+  "by": "Md. Mahir Hasan  Shakib, Sumaya Mustofa, Md Taimur Ahad",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/6dvpywm2m2/1",
+  "use": "mango"
+ },
+ {
+  "name": "BDPapayaLeaf: A annotation based image dataset of papaya leaf disease.",
+  "by": "Arpita  Sarker, Sumaya Mustofa, Md Taimur  Ahad",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/p997fvf526/2",
+  "use": "papaya"
+ },
+ {
+  "name": "Banana Leaf Spot Diseases (BananaLSD) Dataset for Classification of Banana Leaf Diseases Using Machine Learning",
+  "by": "Shifat E Arman, Md Abdullahil Baki Bhuiyan, Hasan Muhammad Abdullah et al.",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/9tb7k297ff/1",
+  "use": "banana"
+ },
+ {
+  "name": "Dataset for Crop Pest and Disease Detection",
+  "by": "Patrick Mensah Kwabena, Vivian Akoto-Adjepong, Kwabena Adu et al.",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/bwh3zbpkpv/1",
+  "use": "maize, tomato"
+ },
+ {
+  "name": "PlantDoc",
+  "by": "Singh et al., 2020",
+  "license": "CC BY 4.0",
+  "url": "https://github.com/pratikkayal/PlantDoc-Dataset",
+  "use": "potato, tomato, maize, chili"
+ },
+ {
+  "name": "PlantVillage",
+  "by": "Hughes & Salathé; Mohanty et al.",
+  "license": "CC BY-SA 3.0",
+  "url": "https://github.com/spMohanty/PlantVillage-Dataset",
+  "use": "potato, tomato, maize"
+ },
+ {
+  "name": "RiceLeafBD: A Real-Field Image Dataset for Rice Leaf Disease Detection and Classification in Bangladesh",
+  "by": "Sadia Afrin Rimi, Md Jalal Uddin Chowdhury",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/kx9rx8p2mz/1",
+  "use": "rice"
+ },
+ {
+  "name": "Mango Leaf Disease Identification Dataset: (MLDID)",
+  "by": "Md Mizanur Rahman, kowser ahmed kowser, Mohidul Islam et al.",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/jpwtpv2c4s/1",
+  "use": "mango"
+ },
+ {
+  "name": "Pota-Toma-To  leaf disease images dataset",
+  "by": "Varun Kumar Sinha, Rakshita Srivastava, Abhinav Kumar Mishra et al.",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/354fsxwccb/1",
+  "use": "potato, tomato"
+ },
+ {
+  "name": "Field-acquired RGB image dataset of potato (Solanum tuberosum) leaves with late blight (Phytophthora infestans) and healthy leaves from Cajamarca, Peru",
+  "by": "Joselyn Sanchez-Sanchez, Cesar Minguillo-Rubio, Juan Arcila-Diaz",
+  "license": "CC BY 4.0",
+  "url": "https://data.mendeley.com/datasets/kh8xjh2zyh/1",
+  "use": "potato"
+ },
+ {
+  "name": "Rice Leaf Diseases (UCI)",
+  "by": "Prajapati, Shah, Dabhi, 2017",
+  "license": "CC BY 4.0",
+  "url": "https://archive.ics.uci.edu/dataset/486/rice+leaf+diseases",
+  "use": "rice"
+ }
+]

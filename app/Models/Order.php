@@ -92,8 +92,14 @@ class Order extends Model
             }
         }
 
-        if ($this->order_status !== $computed) {
-            $this->order_status = $computed;
+        $this->order_status = $computed;
+
+        // Cash on delivery is collected once everything has been delivered.
+        if ($computed === 'delivered' && $this->payment_method === 'cod' && $this->payment_status === 'unpaid') {
+            $this->payment_status = 'paid';
+        }
+
+        if ($this->isDirty()) {
             $this->save();
         }
 

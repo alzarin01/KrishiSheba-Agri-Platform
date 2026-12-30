@@ -24,6 +24,13 @@ class RoleMiddleware
             return $next($request);
         }
 
+        // Unverified experts can see their dashboard but cannot advise or publish yet.
+        if ($user->isExpert() && !$user->is_verified && in_array('expert', $roles) && !$request->routeIs('expert.dashboard')) {
+            return redirect()->route('expert.dashboard')->with('warning', app()->getLocale() === 'bn'
+                ? 'প্রশাসক আপনার পরিচয় যাচাই করার পর এই সুবিধা চালু হবে।'
+                : 'This becomes available once an admin has verified your credentials.');
+        }
+
         if (!in_array($user->role, $roles)) {
             // Redirect to their appropriate dashboard
             $redirectRoute = match ($user->role) {

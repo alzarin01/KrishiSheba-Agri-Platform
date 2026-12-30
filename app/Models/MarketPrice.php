@@ -22,6 +22,16 @@ class MarketPrice extends Model
         'price_date',
     ];
 
+    /**
+     * Only the newest price of each crop in each market.
+     */
+    public function scopeLatestPerMarket($query)
+    {
+        return $query->whereRaw('price_date = (select max(mp.price_date) from market_prices mp
+            where mp.crop_name_en = market_prices.crop_name_en
+            and mp.market_name_en = market_prices.market_name_en)');
+    }
+
     protected function casts(): array
     {
         return [

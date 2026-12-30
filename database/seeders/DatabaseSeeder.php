@@ -89,8 +89,8 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $buyer1 = User::create([
-            'name' => 'Sumon Ahmed',
-            'email' => 'buyer.sumon@krishisheba.com',
+            'name' => 'Zarin',
+            'email' => 'buyer.zarin@krishisheba.com',
             'password' => Hash::make('password123'),
             'role' => 'buyer',
             'phone' => '01644000006',
@@ -128,7 +128,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $catFruits = Category::create([
-            'name_en' => 'Organic Fruits',
+            'name_en' => 'Fruits',
             'name_bn' => 'ফলমূল',
             'slug' => 'organic-fruits',
             'icon' => 'fa-apple-whole',
@@ -152,9 +152,9 @@ class DatabaseSeeder extends Seeder
         $crop1 = Product::create([
             'farmer_id' => $farmer2->id,
             'category_id' => $catGrains->id,
-            'name_en' => 'Aromatic Miniket Premium Rice',
+            'name_en' => 'Dinajpur Miniket Rice',
             'name_bn' => 'সুগন্ধি মিনিকেট প্রিমিয়াম চাল',
-            'description' => 'Freshly husked directly from Dinajpur paddy fields. Pure, polished, long-grain rice with delightful natural aroma and minimal broken percentage.',
+            'description' => 'Polished long-grain rice, freshly husked in Dinajpur, with few broken grains.',
             'price' => 68.00,
             'unit' => 'kg',
             'stock' => 500.00,
@@ -167,9 +167,9 @@ class DatabaseSeeder extends Seeder
         $crop2 = Product::create([
             'farmer_id' => $farmer1->id,
             'category_id' => $catVegetables->id,
-            'name_en' => 'Native Diamond White Potato',
+            'name_en' => 'Bogura Diamond Potatoes',
             'name_bn' => 'বগুড়ার দেশি ডায়মন্ড গোল আলু',
-            'description' => 'Directly harvested from Mahasthangarh fertile alluvial plains in Bogura. Uniform shape, firm texture, ideal for everyday cooking and crisps.',
+            'description' => 'From the fields around Mahasthangarh in Bogura. Even in size, with firm flesh for curry or frying.',
             'price' => 28.00,
             'unit' => 'kg',
             'stock' => 1200.00,
@@ -182,9 +182,9 @@ class DatabaseSeeder extends Seeder
         $crop3 = Product::create([
             'farmer_id' => $farmer1->id,
             'category_id' => $catSpices->id,
-            'name_en' => 'Deshi Red Spicy Onion',
+            'name_en' => 'Faridpur Red Onions',
             'name_bn' => 'ফরিদপুরের খাঁটি দেশি লাল পেঁয়াজ',
-            'description' => 'Strong pungency, dry outer layers, excellent storage shelf life. Harvested under organic supervision without synthetic preservatives.',
+            'description' => 'Sharp deshi onions with dry outer skins. They keep well in storage.',
             'price' => 85.00,
             'unit' => 'kg',
             'stock' => 350.00,
@@ -197,9 +197,9 @@ class DatabaseSeeder extends Seeder
         $crop4 = Product::create([
             'farmer_id' => $farmer1->id,
             'category_id' => $catSpices->id,
-            'name_en' => 'Fresh Bogura Green Chili',
+            'name_en' => 'Bogura Green Chilies',
             'name_bn' => 'বগুড়ার তাজা ঝাল কাঁচা মরিচ',
-            'description' => 'Fresh, sharp spicy green chili hand-picked daily at dawn. High vitamin C content and rich pungent aroma.',
+            'description' => 'Hot green chilies, picked by hand every day at dawn.',
             'price' => 120.00,
             'unit' => 'kg',
             'stock' => 80.00,
@@ -212,9 +212,9 @@ class DatabaseSeeder extends Seeder
         $crop5 = Product::create([
             'farmer_id' => $farmer1->id,
             'category_id' => $catVegetables->id,
-            'name_en' => 'Fresh Winter Cauliflower',
+            'name_en' => 'Jashore Winter Cauliflower',
             'name_bn' => 'তাজা শীতকালীন ফুলকপি',
-            'description' => 'Snow-white, compact curds without yellowing. Grown with organic vermicompost in Jashore riverbanks.',
+            'description' => 'White, compact heads from Jashore, grown with vermicompost.',
             'price' => 35.00,
             'unit' => 'piece',
             'stock' => 200.00,
@@ -227,9 +227,9 @@ class DatabaseSeeder extends Seeder
         $crop6 = Product::create([
             'farmer_id' => $farmer2->id,
             'category_id' => $catFruits->id,
-            'name_en' => 'Sweet Himsagar Mango',
+            'name_en' => 'Rajshahi Himsagar Mangoes',
             'name_bn' => 'রাজশাহীর মিষ্টি হিমসাগর আম',
-            'description' => 'Carbide-free and naturally tree-ripened Himsagar mangoes from Chapainawabganj and Rajshahi orchards.',
+            'description' => 'Ripened on the tree in Rajshahi and Chapainawabganj, without carbide.',
             'price' => 110.00,
             'unit' => 'kg',
             'stock' => 400.00,
@@ -242,9 +242,9 @@ class DatabaseSeeder extends Seeder
         $crop7 = Product::create([
             'farmer_id' => $farmer1->id,
             'category_id' => $catVegetables->id,
-            'name_en' => 'Organic Purple Brinjal',
+            'name_en' => 'Mymensingh Round Brinjal',
             'name_bn' => 'ময়মনসিংহের গোল বেগুন',
-            'description' => 'Tender, glossy purple brinjal with small seeds, perfect for traditional Beguni and roasted mashed Bhorta.',
+            'description' => 'Tender round brinjal with small seeds, good for beguni and bhorta.',
             'price' => 45.00,
             'unit' => 'kg',
             'stock' => 150.00,
@@ -258,9 +258,9 @@ class DatabaseSeeder extends Seeder
         $cropPending1 = Product::create([
             'farmer_id' => $farmer1->id,
             'category_id' => $catVegetables->id,
-            'name_en' => 'Hydroponic Sweet Cherry Tomato',
+            'name_en' => 'Hydroponic Cherry Tomatoes',
             'name_bn' => 'আধুনিক হাইড্রোপনিক চেরি টমেটো',
-            'description' => 'Pesticide-free hydroponically grown cluster cherry tomatoes with sweet burst flavor.',
+            'description' => 'Cherry tomatoes grown in water in Savar, without pesticide.',
             'price' => 180.00,
             'unit' => 'kg',
             'stock' => 50.00,
@@ -273,9 +273,9 @@ class DatabaseSeeder extends Seeder
         $cropPending2 = Product::create([
             'farmer_id' => $farmer2->id,
             'category_id' => $catVegetables->id,
-            'name_en' => 'Farm Fresh Green Papaya',
+            'name_en' => 'Cumilla Green Papaya',
             'name_bn' => 'কুমিল্লার তাজা কাঁচা পেঁপে',
-            'description' => 'Firm, juicy green papaya ideal for healthy vegetable cooking and salads.',
+            'description' => 'Firm green papaya for cooking or salad.',
             'price' => 30.00,
             'unit' => 'kg',
             'stock' => 250.00,
@@ -344,10 +344,10 @@ class DatabaseSeeder extends Seeder
         // 5. Expert Articles (Knowledge Hub)
         Article::create([
             'author_id' => $expert1->id,
-            'title_en' => 'Modern Organic Fertilizer Application and Soil Health Revival',
+            'title_en' => 'Using organic fertilizer to bring tired soil back',
             'title_bn' => 'আধুনিক জৈব সার প্রয়োগ পদ্ধতি ও মাটির উর্বরতা পুনরুদ্ধার',
             'category' => 'soil',
-            'summary' => 'A comprehensive scientific guide for farmers on balancing soil pH, nitrogen fixation, and vermicompost timing across Bangladesh agro-ecological zones.',
+            'summary' => 'When to add vermicompost, and how to balance soil pH and nitrogen in the different farming zones of Bangladesh.',
             'content' => "মাটির স্বাস্থ্য ভালো না থাকলে কাঙ্ক্ষিত ফলন পাওয়া অসম্ভব। রাসায়নিক সারের অনিয়ন্ত্রিত ব্যবহারের কারণে আমাদের দেশের আবাদি জমির জৈব পদার্থের পরিমাণ আশঙ্কাজনকভাবে কমে ১.৫ শতাংশের নিচে নেমে এসেছে, যেখানে আদর্শ পরিমাণ হওয়া উচিত কমপক্ষে ৫ শতাংশ।\n\n১. ভার্মি কম্পোস্ট বা কেঁচো সার প্রয়োগ:\nজমির শেষ চাষের সময় বিঘা প্রতি ২৫০-৩০০ কেজি ট্রাইকো-কম্পোস্ট অথবা ভার্মি কম্পোস্ট মাটির সাথে ভালোভাবে মিশিয়ে দিতে হবে।\n\n২. সবুজ সার উৎপাদন:\nবর্ষা মৌসুমের শুরুতে জমিতে ধইঞ্চা বপন করে ৫০-৫৫ দিন বয়সে গাছে ফুল আসার আগেই তা চাষ দিয়ে মাটির সাথে মিশিয়ে দিলে মাটিতে বিপুল পরিমাণ নাইট্রোজেন যুক্ত হয়।\n\n৩. সুষম সার ব্যবস্থাপনা:\nমাটি পরীক্ষা করে সঠিক অনুপাতে ইউরিয়া, টিএসপি, এমওপি এবং জিপসাম ব্যবহার করুন। অপ্রয়োজনীয় ইউরিয়া সার ব্যবহারে শুধু পোকামাকড়ের উপদ্রব বৃদ্ধি পায়।",
             'views_count' => 142,
             'is_published' => true,
@@ -355,10 +355,10 @@ class DatabaseSeeder extends Seeder
 
         Article::create([
             'author_id' => $expert2->id,
-            'title_en' => 'Safeguarding Winter Potatoes from Devastating Late Blight Disease',
+            'title_en' => 'Protecting winter potatoes from late blight',
             'title_bn' => 'কুয়াশাচ্ছন্ন শীতে আলুর নাবি ধসা (লেট ব্লাইট) রোগ দমন ও সুরক্ষা',
             'category' => 'pest_control',
-            'summary' => 'Critical prevention timeline and organic + chemical fungicide management during dense winter fog and cloudy days.',
+            'summary' => 'What to do before and during foggy, cloudy weather, with organic and chemical fungicides.',
             'content' => "শীতকালে যখন টানা ২-৩ দিন কুয়াশা থাকে এবং তাপমাত্রা ১২-১৮ ডিগ্রি সেলসিয়াসের মধ্যে ওঠানামা করে, তখন ফাইটোপথোরা ইনফেস্ট্যান্স নামক ছত্রাকের কারণে আলুর লেট ব্লাইট রোগ অতি দ্রুত মহামারি আকারে ছড়িয়ে পড়ে।\n\nলক্ষণ:\nপাতার আগায় ও কিনারে জলছাপ দাগ পড়ে, যা দ্রুত কালো হয়ে যায়। সকালবেলা পাতার নিচে সাদা তুলার মতো ছত্রাকের স্তর দেখা যায়।\n\nপ্রতিরোধমূলক ব্যবস্থা:\n১. কুয়াশা পড়ার পূর্বাভাস পাওয়ার সাথে সাথেই ডায়থেন এম-৪৫ (ম্যানকোজেব) প্রতি লিটার পানিতে ২ গ্রাম হারে স্প্রে করুন।\n২. রোগ ইতিমধ্যে দেখা দিলে রিডোমিল গোল্ড বা এক্রোব্যাট এমজেড প্রতি লিটার পানিতে ২ গ্রাম মিশিয়ে ৭-১০ দিন পরপর ২ বার স্প্রে করুন।\n৩. বিকেলে বা স্যাঁতসেঁতে আবহাওয়ায় সেচ দেওয়া বন্ধ রাখুন।",
             'views_count' => 218,
             'is_published' => true,
@@ -366,10 +366,10 @@ class DatabaseSeeder extends Seeder
 
         Article::create([
             'author_id' => $expert1->id,
-            'title_en' => 'Boro Rice Seedbed Management & Water Conservation Techniques',
+            'title_en' => 'Boro seedbeds: cold protection and saving water',
             'title_bn' => 'বোরো ধানের আদর্শ বীজতলা পরিচর্যা ও পানি সাশ্রয়ী সেচ ব্যবস্থাপনা',
             'category' => 'crop_cultivation',
-            'summary' => 'Step-by-step nursery seedling protection from cold injury and AWD (Alternate Wetting and Drying) water management.',
+            'summary' => 'How to protect seedlings from cold injury and irrigate by alternate wetting and drying (AWD).',
             'content' => "বোরো ধানের চারা সুস্থ ও সবল না হলে ফলন আশানুরূপ হয় না। তীব্র শৈত্যপ্রবাহ ও কুয়াশা থেকে বীজতলার চারা রক্ষা করা অত্যন্ত জরুরি।\n\n১. পলিথিন ছাউনি:\nরাত থেকে সকাল ১০টা পর্যন্ত স্বচ্ছ পলিথিন দিয়ে বীজতলা ঢেকে রাখলে চারায় ঠান্ডাজনিত হলুদ ভাব ও রোগ দূর হয়।\n\n২. ছাই প্রয়োগ:\nভোরের কুয়াশার পানি ঝেড়ে দিয়ে চারার ওপর শুকনো কাঠের ছাই ছিটিয়ে দিলে উষ্ণতা বজায় থাকে।\n\n৩. অল্টারনেট ওয়েটিং অ্যান্ড ড্রাইং (AWD):\nজমি সবসময় ডুবিয়ে না রেখে এডব্লিউডি নল ব্যবহার করে পর্যায়ক্রমে ভিজিয়ে ও শুকিয়ে সেচ দিলে ২৫-৩০% জ্বালানি ও পানি সাশ্রয় হয়।",
             'views_count' => 97,
             'is_published' => true,
@@ -410,14 +410,14 @@ class DatabaseSeeder extends Seeder
         // 7. Market Prices Tracker
         $today = Carbon::today();
         $marketData = [
-            ['Miniket Rice (মিলগেট)', 'Miniket Rice', 'Dinajpur Central Rice Market', 'দিনাজপুর কেন্দ্রীয় চাল বাজার', 'Dinajpur', 64.00, 68.00, 'kg', 'stable'],
-            ['Diamond Potato (পাইকারি)', 'Diamond Potato', 'Mahasthangarh Arat, Bogura', 'মহাস্থানগড় আড়ত, বগুড়া', 'Bogura', 24.00, 28.00, 'kg', 'down'],
-            ['Deshi Red Onion (খুচরা)', 'Deshi Red Onion', 'Shyambazar Wholesale Market', 'শ্যামবাজার পাইকারি আড়ত', 'Dhaka', 75.00, 85.00, 'kg', 'up'],
-            ['Green Chili (কাঁচা মরিচ)', 'Green Chili', 'Sariakandi Krishi Market', 'সারিয়াকান্দি কৃষি বাজার', 'Bogura', 100.00, 120.00, 'kg', 'down'],
-            ['Cauliflower (ফুলকপি)', 'Cauliflower', 'Barobazar, Jashore', 'বারোবাজার, যশোর', 'Jashore', 25.00, 35.00, 'piece', 'stable'],
-            ['Himsagar Mango (মৌসুমি)', 'Himsagar Mango', 'Baneswar Hat, Rajshahi', 'বানেশ্বর হাট, রাজশাহী', 'Rajshahi', 90.00, 110.00, 'kg', 'up'],
-            ['Native Garlic (দেশি রসুন)', 'Native Garlic', 'Natore Krishi Arat', 'নাটোর কৃষি আড়ত', 'Natore', 180.00, 210.00, 'kg', 'stable'],
-            ['Mustard Seed (সরিষা)', 'Mustard Seed', 'Sirajganj Market', 'সিরাজগঞ্জ বাজার', 'Sirajganj', 85.00, 95.00, 'kg', 'up'],
+            ['মিনিকেট চাল', 'Miniket Rice', 'Dinajpur Central Rice Market', 'দিনাজপুর কেন্দ্রীয় চাল বাজার', 'Dinajpur', 64.00, 68.00, 'kg', 'stable'],
+            ['ডায়মন্ড আলু', 'Diamond Potato', 'Mahasthangarh Arat, Bogura', 'মহাস্থানগড় আড়ত, বগুড়া', 'Bogura', 24.00, 28.00, 'kg', 'down'],
+            ['দেশি লাল পেঁয়াজ', 'Deshi Red Onion', 'Shyambazar Wholesale Market', 'শ্যামবাজার পাইকারি আড়ত', 'Dhaka', 75.00, 85.00, 'kg', 'up'],
+            ['কাঁচা মরিচ', 'Green Chili', 'Sariakandi Krishi Market', 'সারিয়াকান্দি কৃষি বাজার', 'Bogura', 100.00, 120.00, 'kg', 'down'],
+            ['ফুলকপি', 'Cauliflower', 'Barobazar, Jashore', 'বারোবাজার, যশোর', 'Jashore', 25.00, 35.00, 'piece', 'stable'],
+            ['হিমসাগর আম', 'Himsagar Mango', 'Baneswar Hat, Rajshahi', 'বানেশ্বর হাট, রাজশাহী', 'Rajshahi', 90.00, 110.00, 'kg', 'up'],
+            ['দেশি রসুন', 'Native Garlic', 'Natore Krishi Arat', 'নাটোর কৃষি আড়ত', 'Natore', 180.00, 210.00, 'kg', 'stable'],
+            ['সরিষা', 'Mustard Seed', 'Sirajganj Market', 'সিরাজগঞ্জ বাজার', 'Sirajganj', 85.00, 95.00, 'kg', 'up'],
         ];
 
         foreach ($marketData as $row) {
@@ -434,6 +434,9 @@ class DatabaseSeeder extends Seeder
                 'price_date' => $today,
             ]);
         }
+
+        $this->call(MarketPriceHistorySeeder::class);
+        $this->call(MoreCropsSeeder::class);
 
         // 8. Sample Order & Review
         $order = Order::create([

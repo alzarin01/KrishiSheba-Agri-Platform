@@ -1,12 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'পেমেন্ট ও ট্রানজেকশন লগ - KrishiSheba Admin')
+@section('title', __('পেমেন্ট ও ট্রানজেকশন লগ') . ' - KrishiSheba Admin')
 
 @section('content')
+<x-page-hero scene="sunset-paddy" focus="50% 60%" :title="__('পেমেন্ট ও লেনদেন অডিট লগ')"
+    :subtitle="__('৭ দিনের পরামর্শ সাবস্ক্রিপশন ও ফসল অর্ডারের সকল বিকাশ/নগদ TrxID নিরীক্ষণ করুন')" />
 <div class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-    <div class="pb-6 border-b border-slate-200">
-        <h1 class="text-3xl font-black text-slate-900 font-bangla">পেমেন্ট ও লেনদেন অডিট লগ</h1>
-        <p class="text-xs text-slate-500 font-bangla">৭ দিনের পরামর্শ সাবস্ক্রিপশন ও ফসল অর্ডারের সকল বিকাশ/নগদ TrxID নিরীক্ষণ করুন</p>
+    <div class="flex gap-2 text-xs font-bangla">
+        <a href="{{ route('admin.payments') }}" class="px-4 py-2 rounded-xl font-bold {{ request('status') ? 'bg-white border border-slate-200 text-slate-600' : 'gradient-green text-white' }}">{{ __('সব পেমেন্ট') }}</a>
+        <a href="{{ route('admin.payments', ['status' => 'pending']) }}" class="px-4 py-2 rounded-xl font-bold {{ request('status') === 'pending' ? 'gradient-green text-white' : 'bg-white border border-slate-200 text-slate-600' }}">{{ __('যাচাই বাকি') }} ({{ $pendingCount }})</a>
     </div>
 
     <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
@@ -14,12 +16,12 @@
             <table class="w-full text-left border-collapse text-xs">
                 <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
-                        <th class="py-4 px-6 font-bangla">তারিখ ও সময়</th>
-                        <th class="py-4 px-6 font-bangla">ব্যবহারকারী</th>
-                        <th class="py-4 px-6 font-bangla">লেনদেনের উদ্দেশ্য</th>
+                        <th class="py-4 px-6 font-bangla">{{ __('তারিখ ও সময়') }}</th>
+                        <th class="py-4 px-6 font-bangla">{{ __('ব্যবহারকারী') }}</th>
+                        <th class="py-4 px-6 font-bangla">{{ __('লেনদেনের উদ্দেশ্য') }}</th>
                         <th class="py-4 px-6 font-bangla font-mono">Transaction ID (TrxID)</th>
-                        <th class="py-4 px-6 font-bangla text-right">টাকার পরিমাণ</th>
-                        <th class="py-4 px-6 font-bangla text-center">অবস্থা</th>
+                        <th class="py-4 px-6 font-bangla text-right">{{ __('টাকার পরিমাণ') }}</th>
+                        <th class="py-4 px-6 font-bangla text-center">{{ __('অবস্থা') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700">
@@ -35,11 +37,11 @@
                             <td class="py-4 px-6">
                                 @if($pay->purpose === 'consultation_pass')
                                     <span class="inline-flex items-center gap-1 font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded text-[10px] font-bangla">
-                                        <i class="fa-solid fa-id-card"></i> ৭ দিনের পরামর্শ পাস
+                                        <i class="fa-solid fa-id-card"></i> {{ __('৭ দিনের পরামর্শ পাস') }}
                                     </span>
                                 @else
                                     <span class="inline-flex items-center gap-1 font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded text-[10px] font-bangla">
-                                        <i class="fa-solid fa-box"></i> অর্ডার পেমেন্ট
+                                        <i class="fa-solid fa-box"></i> {{ __('অর্ডার পেমেন্ট') }}
                                     </span>
                                 @endif
                             </td>
@@ -50,15 +52,26 @@
                                 ৳{{ number_format($pay->amount, 2) }}
                             </td>
                             <td class="py-4 px-6 text-center">
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
-                                    {{ $pay->status }}
-                                </span>
+                                <x-status-badge :status="$pay->status" />
+                                @if($pay->status === 'pending')
+                                    <div class="flex justify-center gap-1 mt-2">
+                                        <form method="POST" action="{{ route('admin.payments.verify', $pay->id) }}">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg gradient-green text-white font-bold font-bangla">{{ __('যাচাই করুন') }}</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('admin.payments.reject', $pay->id) }}" onsubmit="const r = prompt(@js(__('প্রত্যাখ্যানের কারণ লিখুন:'))); if (!r) return false; this.reason.value = r; return true;">
+                                            @csrf
+                                            <input type="hidden" name="reason">
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-bold font-bangla">{{ __('প্রত্যাখ্যান') }}</button>
+                                        </form>
+                                    </div>
+                                @endif
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="6" class="text-center py-12 text-slate-400 font-bangla">
-                                কোনো লেনদেন রেকর্ড পাওয়া যায়নি।
+                                {{ __('কোনো লেনদেন রেকর্ড পাওয়া যায়নি।') }}
                             </td>
                         </tr>
                     @endforelse

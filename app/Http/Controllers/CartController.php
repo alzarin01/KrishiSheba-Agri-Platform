@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use App\Models\CartItem;
 use App\Models\Product;
 use App\Models\Supply;
@@ -33,99 +34,95 @@ class CartController extends Controller
         return view('cart.index', compact('cartItems', 'subtotal', 'deliveryFee', 'grandTotal'));
     }
 
+    /**
+     * Load the item being bought, or fail with a message the customer can act on.
+     */
+    private function sellable(string $type, mixed $id): Product|Supply
+    {
+        $source = $type === 'crop'
+            ? Product::where('status', 'approved')->find($id)
+            : Supply::where('is_active', true)->find($id);
+
+        if (!$source) {
+            throw ValidationException::withMessages(['quantity' => $this->t('এই পণ্যটি এখন বিক্রির জন্য নেই।', 'This item is not for sale right now.')]);
+        }
+
+        if ($source instanceof Product && $source->farmer_id === auth()->id()) {
+            throw ValidationException::withMessages(['quantity' => $this->t('নিজের ফসল নিজে কেনা যাবে না।', 'You cannot buy your own crop.')]);
+        }
+
+        return $source;
+    }
+
+    private function checkQuantity(Product|Supply $source, float $quantity): void
+    {
+        // Seeds, fertilizer bags and tools are sold in whole units.
+        if ($source instanceof Supply && floor($quantity) !== $quantity) {
+            throw ValidationException::withMessages(['quantity' => $this->t('উপকরণের পরিমাণ পূর্ণ সংখ্যা হতে হবে।', 'Supplies are sold in whole units.')]);
+        }
+
+        if ($quantity > (float) $source->stock) {
+            throw ValidationException::withMessages(['quantity' => $this->t(
+                "পর্যাপ্ত মজুদ নেই। সর্বোচ্চ: {$source->stock} {$source->unit}",
+                "Not enough stock. Maximum: {$source->stock} {$source->unit}"
+            )]);
+        }
+    }
+
     public function add(Request $request)
     {
         $request->validate([
             'item_type' => 'required|in:crop,supply',
-            'product_id' => 'nullable|exists:products,id',
-            'supply_id' => 'nullable|exists:supplies,id',
-            'quantity' => 'required|numeric|min:0.5',
+            'product_id' => 'required_if:item_type,crop|nullable|integer',
+            'supply_id' => 'required_if:item_type,supply|nullable|integer',
+            'quantity' => 'required|numeric|min:0.5|max:1000000',
         ]);
 
-        $itemType = $request->item_type;
-        $productId = $request->product_id;
-        $supplyId = $request->supply_id;
-        $qty = (float) $request->quantity;
+        $type = $request->item_type;
+        $column = $type === 'crop' ? 'product_id' : 'supply_id';
+        $source = $this->sellable($type, $request->input($column));
 
-        // Check stock availability
-        if ($itemType === 'crop') {
-            $product = Product::findOrFail($productId);
-            if ($qty > $product->stock) {
-                return back()->with('error', app()->getLocale() === 'bn' 
-                    ? "দুঃখিত, পর্যাপ্ত মজুদ নেই। সর্বোচ্চ মজুদ: {$product->stock} {$product->unit}" 
-                    : "Sorry, insufficient stock available. Maximum: {$product->stock} {$product->unit}");
-            }
-        } elseif ($itemType === 'supply') {
-            $supply = Supply::findOrFail($supplyId);
-            if ($qty > $supply->stock) {
-                return back()->with('error', app()->getLocale() === 'bn' 
-                    ? "দুঃখিত, পর্যাপ্ত সরঞ্জাম মজুদ নেই। সর্বোচ্চ মজুদ: {$supply->stock} {$supply->unit}" 
-                    : "Sorry, insufficient supply stock. Maximum: {$supply->stock} {$supply->unit}");
-            }
-        }
-
-        $userId = auth()->id();
-        $sessionId = session()->getId();
-
-        $query = CartItem::query();
-        if ($userId) {
-            $query->where('user_id', $userId);
-        } else {
-            $query->where('session_id', $sessionId);
-        }
-
-        if ($itemType === 'crop') {
-            $query->where('product_id', $productId);
-        } else {
-            $query->where('supply_id', $supplyId);
-        }
-
-        $cartItem = $query->first();
+        $cartItem = $this->getCartQuery()->where($column, $source->id)->first();
+        $quantity = (float) $request->quantity + (float) ($cartItem->quantity ?? 0);
+        $this->checkQuantity($source, $quantity);
 
         if ($cartItem) {
-            $cartItem->quantity += $qty;
-            $cartItem->save();
+            $cartItem->update(['quantity' => $quantity]);
         } else {
             CartItem::create([
-                'user_id' => $userId,
-                'session_id' => $sessionId,
-                'item_type' => $itemType,
-                'product_id' => $productId,
-                'supply_id' => $supplyId,
-                'quantity' => $qty,
+                'user_id' => auth()->id(),
+                'session_id' => session()->getId(),
+                'item_type' => $type,
+                $column => $source->id,
+                'quantity' => $quantity,
             ]);
         }
-
-        $msg = app()->getLocale() === 'bn' 
-            ? 'পণ্যটি সফলভাবে কার্টে যোগ করা হয়েছে!' 
-            : 'Item added to your shopping cart!';
 
         if ($request->has('buy_now')) {
             return redirect()->route('cart.index');
         }
 
-        return back()->with('success', $msg);
+        return back()->with('success', $this->t('পণ্যটি সফলভাবে কার্টে যোগ করা হয়েছে!', 'Item added to your shopping cart!'));
     }
 
     public function update(Request $request, $id)
     {
         $request->validate([
-            'quantity' => 'required|numeric|min:0.5',
+            'quantity' => 'required|numeric|min:0.5|max:1000000',
         ]);
 
         $cartItem = $this->getCartQuery()->findOrFail($id);
-        $qty = (float) $request->quantity;
+        $quantity = (float) $request->quantity;
 
-        if ($cartItem->item_type === 'crop' && $cartItem->product) {
-            if ($qty > $cartItem->product->stock) {
-                return back()->with('error', "Stock limit exceeded ({$cartItem->product->stock} available).");
-            }
-        }
+        $this->checkQuantity($this->sellable($cartItem->item_type, $cartItem->product_id ?? $cartItem->supply_id), $quantity);
+        $cartItem->update(['quantity' => $quantity]);
 
-        $cartItem->quantity = $qty;
-        $cartItem->save();
+        return back()->with('success', $this->t('কার্ট আপডেট হয়েছে।', 'Cart updated.'));
+    }
 
-        return back()->with('success', 'Cart updated successfully.');
+    private function t(string $bn, string $en): string
+    {
+        return app()->getLocale() === 'bn' ? $bn : $en;
     }
 
     public function remove($id)

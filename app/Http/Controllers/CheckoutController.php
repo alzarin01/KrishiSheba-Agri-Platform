@@ -11,6 +11,9 @@ use App\Models\Product;
 use App\Models\Supply;
 use App\Models\Payment;
 use Illuminate\Support\Str;
+use App\Services\Notifier;
+use App\Services\PaymentService;
+use App\Services\SslCommerz;
 
 class CheckoutController extends Controller
 {
@@ -34,77 +37,51 @@ class CheckoutController extends Controller
         $deliveryFee = 60.00;
         $grandTotal = $subtotal + $deliveryFee;
 
-        return view('cart.checkout', compact('cartItems', 'subtotal', 'deliveryFee', 'grandTotal', 'user'));
+        $gatewayEnabled = app(SslCommerz::class)->enabled();
+
+        return view('cart.checkout', compact('cartItems', 'subtotal', 'deliveryFee', 'grandTotal', 'user', 'gatewayEnabled'));
     }
 
     public function processCheckout(Request $request)
     {
+        $gatewayEnabled = app(SslCommerz::class)->enabled();
+        $isManual = in_array($request->input('payment_method'), ['bkash', 'nagad'], true);
+
         $validated = $request->validate([
             'shipping_name' => 'required|string|max:255',
             'shipping_phone' => 'required|string|max:20',
             'shipping_address' => 'required|string|max:500',
             'shipping_district' => 'required|string|max:100',
-            'payment_method' => 'required|in:cod,bkash,nagad',
-            'trx_id' => 'nullable|string|max:50',
+            'payment_method' => 'required|in:cod,bkash,nagad' . ($gatewayEnabled ? ',online' : ''),
+            'trx_id' => $isManual ? ['required', ...PaymentService::trxRules()] : ['nullable'],
             'notes' => 'nullable|string|max:500',
-        ]);
+        ], PaymentService::trxMessages());
 
         $user = auth()->user();
-        $cartItems = CartItem::where('user_id', $user->id)
-            ->with(['product', 'supply'])
-            ->get();
-
-        if ($cartItems->isEmpty()) {
-            return redirect()->route('cart.index')->with('error', 'Cart is empty.');
-        }
-
-        // Validate payment info if bkash or nagad chosen
-        if (in_array($validated['payment_method'], ['bkash', 'nagad'])) {
-            if (empty($validated['trx_id'])) {
-                // Generate simulated TrxID if using test gateway
-                $validated['trx_id'] = strtoupper($validated['payment_method']) . '-' . strtoupper(Str::random(10));
-            }
-        }
+        $trxId = $isManual ? strtoupper($validated['trx_id']) : null;
 
         try {
-            $order = DB::transaction(function () use ($validated, $user, $cartItems) {
-                $subtotal = 0;
+            $order = DB::transaction(function () use ($validated, $user, $isManual, $trxId) {
+                $cartItems = CartItem::where('user_id', $user->id)->lockForUpdate()->get();
 
-                // Validate and deduct stock atomically
-                foreach ($cartItems as $item) {
-                    if ($item->item_type === 'crop' && $item->product) {
-                        $product = Product::lockForUpdate()->find($item->product_id);
-                        if ($item->quantity > $product->stock) {
-                            throw new \Exception("Insufficient stock for {$product->name_en}. Only {$product->stock} {$product->unit} available.");
-                        }
-                        $product->stock -= $item->quantity;
-                        $product->save();
-                        $subtotal += ($item->quantity * $product->price);
-                    } elseif ($item->item_type === 'supply' && $item->supply) {
-                        $supply = Supply::lockForUpdate()->find($item->supply_id);
-                        if ($item->quantity > $supply->stock) {
-                            throw new \Exception("Insufficient stock for supply item {$supply->name_en}.");
-                        }
-                        $supply->stock -= (int) $item->quantity;
-                        $supply->save();
-                        $subtotal += ($item->quantity * $supply->price);
-                    }
+                if ($cartItems->isEmpty()) {
+                    throw new \DomainException($this->t('আপনার কার্ট খালি আছে।', 'Your cart is empty.'));
                 }
 
+                $lines = $cartItems->map(fn (CartItem $item) => $this->reserveStock($item));
+                $subtotal = $lines->sum('subtotal');
                 $deliveryFee = 60.00;
-                $grandTotal = $subtotal + $deliveryFee;
-
-                $orderNumber = 'KS-' . date('Ymd') . '-' . strtoupper(Str::random(5));
 
                 $order = Order::create([
                     'buyer_id' => $user->id,
-                    'order_number' => $orderNumber,
+                    'order_number' => 'KS-' . date('Ymd') . '-' . strtoupper(Str::random(5)),
                     'total_amount' => $subtotal,
                     'delivery_fee' => $deliveryFee,
-                    'grand_total' => $grandTotal,
+                    'grand_total' => $subtotal + $deliveryFee,
                     'payment_method' => $validated['payment_method'],
-                    'payment_status' => in_array($validated['payment_method'], ['bkash', 'nagad']) ? 'paid' : 'unpaid',
-                    'trx_id' => $validated['trx_id'] ?? null,
+                    // A typed TrxID proves nothing by itself: an admin verifies it.
+                    'payment_status' => $isManual ? 'pending' : 'unpaid',
+                    'trx_id' => $trxId,
                     'order_status' => 'pending',
                     'shipping_name' => $validated['shipping_name'],
                     'shipping_phone' => $validated['shipping_phone'],
@@ -113,65 +90,86 @@ class CheckoutController extends Controller
                     'notes' => $validated['notes'] ?? null,
                 ]);
 
-                // Create Order Items
-                foreach ($cartItems as $item) {
-                    if ($item->item_type === 'crop' && $item->product) {
-                        OrderItem::create([
-                            'order_id' => $order->id,
-                            'item_type' => 'crop',
-                            'product_id' => $item->product_id,
-                            'farmer_id' => $item->product->farmer_id,
-                            'item_name' => $item->product->name_en,
-                            'unit_price' => $item->product->price,
-                            'quantity' => $item->quantity,
-                            'unit' => $item->product->unit,
-                            'subtotal' => $item->quantity * $item->product->price,
-                            'item_status' => 'pending',
-                        ]);
-                    } elseif ($item->item_type === 'supply' && $item->supply) {
-                        OrderItem::create([
-                            'order_id' => $order->id,
-                            'item_type' => 'supply',
-                            'supply_id' => $item->supply_id,
-                            'item_name' => $item->supply->name_en,
-                            'unit_price' => $item->supply->price,
-                            'quantity' => $item->quantity,
-                            'unit' => $item->supply->unit,
-                            'subtotal' => $item->quantity * $item->supply->price,
-                            'item_status' => 'pending',
-                        ]);
-                    }
-                }
+                $order->items()->createMany($lines->all());
 
-                // If paid online, log payment
-                if (in_array($validated['payment_method'], ['bkash', 'nagad'])) {
+                if ($isManual) {
                     Payment::create([
                         'user_id' => $user->id,
                         'purpose' => 'order_payment',
                         'order_id' => $order->id,
-                        'amount' => $grandTotal,
+                        'amount' => $order->grand_total,
                         'payment_method' => $validated['payment_method'],
-                        'trx_id' => $validated['trx_id'],
+                        'trx_id' => $trxId,
                         'sender_phone' => $validated['shipping_phone'],
-                        'status' => 'verified',
+                        'status' => 'pending',
                     ]);
                 }
 
-                // Clear buyer's cart
                 CartItem::where('user_id', $user->id)->delete();
 
                 return $order;
             });
-
-            $successMsg = app()->getLocale() === 'bn' 
-                ? "অর্ডার সফলভাবে সম্পন্ন হয়েছে! আপনার অর্ডার নং: {$order->order_number}" 
-                : "Order placed successfully! Your order number is: {$order->order_number}";
-
-            return redirect()->route('order.tracking', $order->id)->with('success', $successMsg);
-
-        } catch (\Exception $e) {
-            return back()->with('error', $e->getMessage())->withInput();
+        } catch (\DomainException $e) {
+            return redirect()->route('cart.index')->with('error', $e->getMessage());
         }
+
+        Notifier::orderPlaced($order);
+
+        if ($validated['payment_method'] === 'online') {
+            return app(PaymentController::class)->payOrder($order->id);
+        }
+
+        return redirect()->route('order.tracking', $order->id)->with('success', $this->t(
+            "অর্ডার সফলভাবে সম্পন্ন হয়েছে! আপনার অর্ডার নং: {$order->order_number}",
+            "Order placed successfully! Your order number is: {$order->order_number}"
+        ));
+    }
+
+    /**
+     * Take the stock for one cart line and return its order line.
+     * The conditional UPDATE keeps stock from going negative when two buyers order at once.
+     */
+    private function reserveStock(CartItem $item): array
+    {
+        $isCrop = $item->item_type === 'crop';
+        $source = $isCrop
+            ? Product::where('status', 'approved')->find($item->product_id)
+            : Supply::where('is_active', true)->find($item->supply_id);
+
+        if (!$source) {
+            throw new \DomainException($this->t(
+                'কার্টের একটি পণ্য এখন আর বিক্রির জন্য নেই। সেটি সরিয়ে আবার চেষ্টা করুন।',
+                'An item in your cart is no longer for sale. Remove it and try again.'
+            ));
+        }
+
+        $quantity = (float) $item->quantity;
+        $taken = $source->newQuery()->whereKey($source->id)->where('stock', '>=', $quantity)->decrement('stock', $quantity);
+
+        if (!$taken) {
+            throw new \DomainException($this->t(
+                "'{$source->name_bn}' এর পর্যাপ্ত মজুদ নেই। মজুদ আছে: {$source->stock} {$source->unit}।",
+                "Not enough stock for '{$source->name_en}'. Available: {$source->stock} {$source->unit}."
+            ));
+        }
+
+        return [
+            'item_type' => $item->item_type,
+            'product_id' => $isCrop ? $source->id : null,
+            'supply_id' => $isCrop ? null : $source->id,
+            'farmer_id' => $isCrop ? $source->farmer_id : null,
+            'item_name' => $source->name_en,
+            'unit_price' => $source->price,
+            'quantity' => $quantity,
+            'unit' => $source->unit,
+            'subtotal' => round($quantity * (float) $source->price, 2),
+            'item_status' => 'pending',
+        ];
+    }
+
+    private function t(string $bn, string $en): string
+    {
+        return app()->getLocale() === 'bn' ? $bn : $en;
     }
 
     public function trackOrder($id)
@@ -189,7 +187,9 @@ class CheckoutController extends Controller
             abort(403);
         }
 
-        return view('cart.order-tracking', compact('order'));
+        $gatewayEnabled = app(SslCommerz::class)->enabled();
+
+        return view('cart.order-tracking', compact('order', 'gatewayEnabled'));
     }
 
     public function cancelOrder($id)
@@ -197,7 +197,7 @@ class CheckoutController extends Controller
         $user = auth()->user();
 
         try {
-            DB::transaction(function () use ($id, $user) {
+            $order = DB::transaction(function () use ($id, $user) {
                 $order = Order::with('items')->lockForUpdate()->findOrFail($id);
 
                 if (!$user->isAdmin() && $order->buyer_id !== $user->id) {
@@ -229,8 +229,15 @@ class CheckoutController extends Controller
                 }
 
                 $order->order_status = 'cancelled';
+                if ($order->payment_status === 'paid') {
+                    $order->payment_status = 'refund_due';
+                }
                 $order->save();
+
+                return $order;
             });
+
+            Notifier::orderCancelled($order);
 
             $msg = app()->getLocale() === 'bn'
                 ? 'অর্ডারটি সফলভাবে বাতিল করা হয়েছে এবং স্টক পুনরুদ্ধার করা হয়েছে।'

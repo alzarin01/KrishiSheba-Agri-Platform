@@ -91,6 +91,20 @@ class User extends Authenticatable
         return Storage::disk('public')->exists($path) ? asset('storage/' . $path) : null;
     }
 
+    /**
+     * Rating of a farmer (from crop reviews) or an expert (from farmers they advised).
+     *
+     * @return array{avg: float, count: int}
+     */
+    public function rating(): array
+    {
+        $reviews = $this->isExpert()
+            ? Review::where('expert_id', $this->id)
+            : Review::whereHas('product', fn ($q) => $q->where('farmer_id', $this->id));
+
+        return ['avg' => round((float) $reviews->avg('rating'), 1), 'count' => $reviews->count()];
+    }
+
     public function products()
     {
         return $this->hasMany(Product::class, 'farmer_id');

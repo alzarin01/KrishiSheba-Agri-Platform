@@ -35,6 +35,26 @@ class CartItem extends Model
         return $this->belongsTo(Supply::class);
     }
 
+    /**
+     * Move a guest cart to the account that just logged in or registered.
+     */
+    public static function claimGuestCart(string $sessionId, int $userId): void
+    {
+        foreach (self::whereNull('user_id')->where('session_id', $sessionId)->get() as $item) {
+            $existing = self::where('user_id', $userId)
+                ->where('product_id', $item->product_id)
+                ->where('supply_id', $item->supply_id)
+                ->first();
+
+            if ($existing) {
+                $existing->update(['quantity' => $existing->quantity + $item->quantity]);
+                $item->delete();
+            } else {
+                $item->update(['user_id' => $userId]);
+            }
+        }
+    }
+
     public function getSubtotal(): float
     {
         if ($this->item_type === 'supply' && $this->supply) {

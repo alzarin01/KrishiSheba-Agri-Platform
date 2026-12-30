@@ -3,13 +3,10 @@
 @section('title', __('Checkout') . ' - KrishiSheba')
 
 @section('content')
+<x-page-hero scene="mustard-cart" focus="60% 70%" :title="__('Checkout')"
+    :subtitle="app()->getLocale() === 'bn' ? 'ডেলিভারি ঠিকানা ও মূল্য পরিশোধের মাধ্যম নির্বাচন করুন' : 'Provide delivery address and select payment method'" />
 <div class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="mb-8 pb-4 border-b border-slate-200">
-        <h1 class="text-3xl font-black text-slate-900 font-bangla">{{ __('Checkout') }}</h1>
-        <p class="text-xs text-slate-500 font-bangla">{{ app()->getLocale() === 'bn' ? 'ডেলিভারি ঠিকানা ও মূল্য পরিশোধের মাধ্যম নির্বাচন করুন' : 'Provide delivery address and select payment method' }}</p>
-    </div>
-
-    <form method="POST" action="{{ route('checkout.process') }}" x-data="{ paymentMethod: 'cod' }">
+    <form method="POST" action="{{ route('checkout.process') }}" x-data="{ paymentMethod: @js(old('payment_method', $gatewayEnabled ? 'online' : 'cod')) }">
         @csrf
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
             <!-- Left: Delivery & Payment Details -->
@@ -17,19 +14,19 @@
                 
                 <!-- Shipping Address Card -->
                 <div class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
-                    <h3 class="text-base font-bold text-slate-900 pb-3 border-b border-slate-100 flex items-center gap-2 font-bangla">
+                    <h3 class="text-xl font-bold text-slate-900 pb-3 border-b-2 border-dashed border-brand-700/25 flex items-center gap-2 font-bangla">
                         <i class="fa-solid fa-truck-ramp-box text-brand-600"></i>
                         <span>{{ app()->getLocale() === 'bn' ? 'ডেলিভারি ঠিকানা ও প্রাপকের তথ্য' : 'Delivery & Recipient Information' }}</span>
                     </h3>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">প্রাপকের নাম *</label>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">{{ __('প্রাপকের নাম') }} *</label>
                             <input type="text" name="shipping_name" value="{{ old('shipping_name', $user->name) }}" required
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">যোগাযোগের মোবাইল নম্বর *</label>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">{{ __('যোগাযোগের মোবাইল নম্বর') }} *</label>
                             <input type="text" name="shipping_phone" value="{{ old('shipping_phone', $user->phone) }}" required
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500">
                         </div>
@@ -39,33 +36,40 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-700 uppercase mb-1">{{ __('District') }} *</label>
                             <select name="shipping_district" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500">
-                                @foreach(['Bogura', 'Dinajpur', 'Rajshahi', 'Rangpur', 'Dhaka', 'Faridpur', 'Jashore', 'Mymensingh', 'Cumilla', 'Sylhet', 'Chattogram', 'Barishal', 'Khulna', 'Gazipur', 'Natore', 'Sirajganj'] as $dist)
-                                    <option value="{{ $dist }}" {{ (old('shipping_district', $user->district) === $dist) ? 'selected' : '' }}>{{ $dist }}</option>
-                                @endforeach
+                                <x-district-options :selected="old('shipping_district', $user->district)" />
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">বিস্তারিত ঠিকানা (বাড়ি/রোড/থানা) *</label>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">{{ __('বিস্তারিত ঠিকানা (বাড়ি/রোড/থানা)') }} *</label>
                             <input type="text" name="shipping_address" value="{{ old('shipping_address', $user->address) }}" required
                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500">
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">ডেলিভারি নোট বা বিশেষ নির্দেশনা (ঐচ্ছিক)</label>
-                        <textarea name="notes" rows="2" placeholder="যেমন: সকাল ১০টার মধ্যে ডেলিভারি দিন..."
-                                  class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500"></textarea>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">{{ __('ডেলিভারি নোট বা বিশেষ নির্দেশনা (ঐচ্ছিক)') }}</label>
+                        <textarea name="notes" rows="2" placeholder="{{ __('যেমন: সকাল ১০টার মধ্যে ডেলিভারি দিন...') }}"
+                                  class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500">{{ old('notes') }}</textarea>
                     </div>
                 </div>
 
                 <!-- Payment Method Card -->
                 <div class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
-                    <h3 class="text-base font-bold text-slate-900 pb-3 border-b border-slate-100 flex items-center gap-2 font-bangla">
+                    <h3 class="text-xl font-bold text-slate-900 pb-3 border-b-2 border-dashed border-brand-700/25 flex items-center gap-2 font-bangla">
                         <i class="fa-solid fa-credit-card text-brand-600"></i>
                         <span>{{ app()->getLocale() === 'bn' ? 'মূল্য পরিশোধ পদ্ধতি' : 'Select Payment Method' }}</span>
                     </h3>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        @if($gatewayEnabled)
+                            <label class="p-4 rounded-2xl border-2 cursor-pointer transition flex flex-col justify-between sm:col-span-3"
+                                   :class="paymentMethod === 'online' ? 'border-brand-600 bg-brand-50/60 shadow-sm' : 'border-slate-200 hover:border-slate-300'">
+                                <input type="radio" name="payment_method" value="online" x-model="paymentMethod" class="sr-only">
+                                <span class="text-xs font-bold block text-slate-900 font-bangla"><i class="fa-solid fa-shield-halved text-brand-600 mr-1"></i> {{ __('অনলাইন পেমেন্ট (SSLCommerz)') }}</span>
+                                <span class="text-[10px] text-slate-500 font-bangla">{{ __('বিকাশ, নগদ, রকেট বা কার্ড; পেমেন্ট সাথে সাথে যাচাই হয়') }}</span>
+                            </label>
+                        @endif
+
                         <!-- COD -->
                         <label class="p-4 rounded-2xl border-2 cursor-pointer transition flex flex-col justify-between"
                                :class="paymentMethod === 'cod' ? 'border-brand-600 bg-brand-50/60 shadow-sm' : 'border-slate-200 hover:border-slate-300'">
@@ -76,7 +80,7 @@
                             </div>
                             <div>
                                 <span class="text-xs font-bold block text-slate-900 font-bangla">{{ __('Cash on Delivery') }}</span>
-                                <span class="text-[10px] text-slate-500">পণ্য হাতে পেয়ে মূল্য পরিশোধ</span>
+                                <span class="text-[10px] text-slate-500">{{ __('পণ্য হাতে পেয়ে মূল্য পরিশোধ') }}</span>
                             </div>
                         </label>
 
@@ -89,8 +93,8 @@
                                 <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center" :class="paymentMethod === 'bkash' ? 'border-pink-600 bg-pink-600 text-white' : 'border-slate-300'"></span>
                             </div>
                             <div>
-                                <span class="text-xs font-bold block text-slate-900">বিকাশ অনলাইন পেমেন্ট</span>
-                                <span class="text-[10px] text-slate-500">মার্চেন্ট নম্বরে তাৎক্ষণিক পরিশোধ</span>
+                                <span class="text-xs font-bold block text-slate-900">{{ __('বিকাশ অনলাইন পেমেন্ট') }}</span>
+                                <span class="text-[10px] text-slate-500">{{ __('মার্চেন্ট নম্বরে তাৎক্ষণিক পরিশোধ') }}</span>
                             </div>
                         </label>
 
@@ -103,8 +107,8 @@
                                 <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center" :class="paymentMethod === 'nagad' ? 'border-orange-600 bg-orange-600 text-white' : 'border-slate-300'"></span>
                             </div>
                             <div>
-                                <span class="text-xs font-bold block text-slate-900">নগদ অনলাইন পেমেন্ট</span>
-                                <span class="text-[10px] text-slate-500">নগদ অ্যাপ বা ইউএসএসডি</span>
+                                <span class="text-xs font-bold block text-slate-900">{{ __('নগদ অনলাইন পেমেন্ট') }}</span>
+                                <span class="text-[10px] text-slate-500">{{ __('নগদ অ্যাপ বা ইউএসএসডি') }}</span>
                             </div>
                         </label>
                     </div>
@@ -113,19 +117,19 @@
                     <div x-show="paymentMethod === 'bkash' || paymentMethod === 'nagad'" x-cloak
                          class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                         <div class="flex items-center justify-between text-xs font-bangla text-slate-700">
-                            <span>কৃষিসেবা মার্চেন্ট নম্বর: <strong class="text-brand-700 font-mono text-sm">01700-KRISHI (01700574744)</strong></span>
+                            <span>{{ __('কৃষিসেবা মার্চেন্ট নম্বর') }}: <strong class="text-brand-700 font-mono text-sm">01700-KRISHI (01700574744)</strong></span>
                             <span class="text-slate-400">Merchant Payment</span>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1 font-bangla">{{ __('Enter Transaction ID') }} (TrxID) *</label>
                             <div class="flex gap-2">
-                                <input type="text" name="trx_id" id="checkout_trx_id" placeholder="যেমন: BKASH-9X82QM01..."
+                                <input type="text" name="trx_id" id="checkout_trx_id" value="{{ old('trx_id') }}" :required="paymentMethod === 'bkash' || paymentMethod === 'nagad'" placeholder="{{ __('যেমন: BKASH-9X82QM01...') }}"
                                        class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono uppercase focus:ring-2 focus:ring-brand-500">
                                 <button type="button" onclick="autoGenerateTrxId()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold whitespace-nowrap">
-                                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> ডেমো TrxID
+                                    <i class="fa-solid fa-leaf mr-1"></i> {{ __('ডেমো TrxID') }}
                                 </button>
                             </div>
-                            <p class="text-[11px] text-slate-400 mt-1">প্রকল্প মূল্যায়নে টেস্ট করার জন্য 'ডেমো TrxID' বাটনে ক্লিক করতে পারেন।</p>
+                            <p class="text-[11px] text-slate-400 mt-1">{{ __('প্রকল্প মূল্যায়নে টেস্ট করার জন্য \'ডেমো TrxID\' বাটনে ক্লিক করতে পারেন।') }}</p>
                         </div>
                     </div>
                 </div>
@@ -135,8 +139,8 @@
             <!-- Right: Order Summary -->
             <div class="lg:col-span-4">
                 <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4 sticky top-28">
-                    <h3 class="text-base font-bold text-slate-900 pb-3 border-b border-slate-100 font-bangla">
-                        {{ __('Order Summary') }} ({{ $cartItems->count() }} টি পণ্য)
+                    <h3 class="text-xl font-bold text-slate-900 pb-3 border-b-2 border-dashed border-brand-700/25 font-bangla">
+                        {{ __('Order Summary') }} ({{ $cartItems->count() }} {{ __('টি পণ্য') }})
                     </h3>
 
                     <div class="max-h-60 overflow-y-auto space-y-2.5 pr-1 divide-y divide-slate-100">
@@ -168,7 +172,7 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="w-full py-4 rounded-2xl text-white font-bold text-sm gradient-green shadow-xl shadow-brand-600/30 hover:scale-[1.01] transition transform font-bangla">
+                    <button type="submit" class="btn-mustard w-full py-4 rounded-2xl font-bold text-lg font-bangla">
                         <i class="fa-solid fa-lock mr-1.5"></i> {{ __('Place Order') }} (৳{{ number_format($grandTotal, 0) }})
                     </button>
                 </div>

@@ -1,106 +1,53 @@
 @extends('layouts.app')
 
-@section('title', 'আমার ফসল ইনভেন্টরি - KrishiSheba')
+@section('title', __('আমার ফসল ইনভেন্টরি') . ' - KrishiSheba')
 
 @section('content')
+<x-page-hero scene="harvest" focus="50% 36%" :title="__('আমার ফসল ইনভেন্টরি')"
+    :subtitle="__('আপনার খামারের ফসল তালিকাভুক্ত করুন ও পরিচালনা করুন')">
+    <a href="{{ route('farmer.crops.create') }}" class="px-5 py-3 rounded-2xl text-white font-bold text-xs gradient-green shadow-md shadow-brand-600/20 flex items-center gap-2 font-bangla">
+    <i class="fa-solid fa-plus"></i>
+    <span>{{ __('নতুন ফসল যোগ করুন') }}</span>
+</a>
+</x-page-hero>
 <div class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-6 border-b border-slate-200 gap-4">
-        <div>
-            <h1 class="text-3xl font-black text-slate-900 font-bangla">আমার ফসল ইনভেন্টরি</h1>
-            <p class="text-xs text-slate-500 font-bangla">আপনার খামারের ফসল তালিকাভুক্ত করুন ও পরিচালনা করুন</p>
-        </div>
-        <a href="{{ route('farmer.crops.create') }}" class="px-5 py-3 rounded-2xl text-white font-bold text-xs gradient-green shadow-md shadow-brand-600/20 flex items-center gap-2 font-bangla">
-            <i class="fa-solid fa-plus"></i>
-            <span>নতুন ফসল যোগ করুন</span>
-        </a>
-    </div>
-
-    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
-                        <th class="py-4 px-6 font-bangla">ছবি ও ফসলের নাম</th>
-                        <th class="py-4 px-6 font-bangla">বিভাগ</th>
-                        <th class="py-4 px-6 font-bangla text-right">দর (প্রতি ইউনিট)</th>
-                        <th class="py-4 px-6 font-bangla text-right">মজুদ</th>
-                        <th class="py-4 px-6 font-bangla text-center">অবস্থা (Status)</th>
-                        <th class="py-4 px-6 font-bangla text-right">অ্যাকশন</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 text-slate-700">
-                    @forelse($crops as $crop)
-                        <tr class="hover:bg-slate-50/80 transition">
-                            <td class="py-4 px-6">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
-                                        @if($crop->image_url)
-                                            <img src="{{ $crop->image_url }}" alt="{{ $crop->name_en }}" class="w-full h-full object-cover">
-                                        @else
-                                            <div class="w-full h-full gradient-green flex items-center justify-center text-white">
-                                                <i class="fa-solid fa-wheat-awn"></i>
-                                            </div>
-                                        @endif
-                                    </div>
-                                    <div>
-                                        <strong class="text-slate-900 block font-bangla text-sm">{{ $crop->name_bn }}</strong>
-                                        <span class="text-[10px] text-slate-400 font-mono">{{ $crop->name_en }}</span>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="py-4 px-6 font-bangla">
-                                <span class="bg-brand-50 text-brand-700 px-2 py-0.5 rounded font-bold text-[10px]">
-                                    {{ $crop->category ? (app()->getLocale() === 'bn' ? $crop->category->name_bn : $crop->category->name_en) : 'সাধারণ' }}
-                                </span>
-                            </td>
-                            <td class="py-4 px-6 text-right font-black text-brand-700 text-sm">
-                                ৳{{ number_format($crop->price, 0) }} <span class="text-[10px] text-slate-400 font-normal">/{{ $crop->unit }}</span>
-                            </td>
-                            <td class="py-4 px-6 text-right font-bold text-slate-800">
-                                {{ $crop->stock }} {{ $crop->unit }}
-                            </td>
-                            <td class="py-4 px-6 text-center">
-                                @if($crop->status === 'approved')
-                                    <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                                        <i class="fa-solid fa-check"></i> অনুমোদিত
-                                    </span>
-                                @elseif($crop->status === 'pending')
-                                    <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-                                        <i class="fa-solid fa-clock"></i> অনুমোদনের অপেক্ষায়
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 bg-red-50 px-2.5 py-1 rounded-full border border-red-200" title="{{ $crop->admin_notes }}">
-                                        <i class="fa-solid fa-xmark"></i> প্রত্যাখ্যাত
-                                    </span>
-                                    @if($crop->admin_notes)
-                                        <p class="text-[10px] text-red-500 mt-1 italic">{{ $crop->admin_notes }}</p>
-                                    @endif
-                                @endif
-                            </td>
-                            <td class="py-4 px-6 text-right">
-                                <div class="flex items-center justify-end gap-2">
-                                    <a href="{{ route('farmer.crops.edit', $crop->id) }}" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition">
-                                        <i class="fa-solid fa-pen-to-square"></i>
-                                    </a>
-                                    <form method="POST" action="{{ route('farmer.crops.delete', $crop->id) }}" onsubmit="return confirm('আপনি কি নিশ্চিত যে এই ফসলটি তালিকা থেকে মুছে ফেলতে চান?')">
-                                        @csrf
-                                        <button type="submit" class="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold transition">
-                                            <i class="fa-solid fa-trash-can"></i>
-                                        </button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="text-center py-12 text-slate-400 font-bangla">
-                                আপনি এখনো কোনো ফসল যোগ করেননি। উপরের 'নতুন ফসল যোগ করুন' বাটনে ক্লিক করুন।
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 font-bangla">
+        @forelse($crops as $crop)
+            @php $name = app()->getLocale() === 'bn' ? $crop->name_bn : $crop->name_en; @endphp
+            <div class="reveal flex" style="--d:{{ $loop->index % 3 }}">
+                <article class="crop-card glass w-full">
+                    <div class="crop-photo">
+                        <img src="{{ $crop->photo_url }}" alt="" loading="lazy">
+                        <span class="absolute z-10 bottom-3 left-4 text-white text-sm font-bold">
+                            @if($crop->status === 'approved') <i class="fa-solid fa-circle-check text-[#b6f07a] mr-1"></i>{{ __('অনুমোদিত') }}
+                            @elseif($crop->status === 'pending') <i class="fa-solid fa-hourglass-half text-[#ffd75a] mr-1"></i>{{ __('অনুমোদনের অপেক্ষায়') }}
+                            @else <i class="fa-solid fa-circle-xmark text-[#ffb199] mr-1"></i>{{ __('প্রত্যাখ্যাত') }} @endif
+                        </span>
+                    </div>
+                    <div class="price-tag"><strong class="block text-lg font-black">৳{{ number_format($crop->price, 0) }}</strong><span class="text-[11px] font-semibold">/ {{ __($crop->unit) }}</span></div>
+                    <div class="p-5 flex-1 flex flex-col">
+                        <p class="text-xs font-semibold text-brand-700 pr-20">{{ $crop->category ? (app()->getLocale() === 'bn' ? $crop->category->name_bn : $crop->category->name_en) : __('সাধারণ') }}</p>
+                        <h2 class="mt-1 text-xl font-bold leading-snug text-slate-900">{{ $name }}</h2>
+                        <p class="mt-1 text-slate-700">{{ __('মজুদ') }}: <strong>{{ $crop->stock + 0 }} {{ __($crop->unit) }}</strong></p>
+                        @if($crop->status === 'rejected' && $crop->admin_notes)
+                            <p class="mt-3 rounded-xl bg-red-50 text-red-800 text-sm p-3">{{ $crop->admin_notes }}</p>
+                        @endif
+                        @unless($crop->image_url)
+                            <p class="mt-2 text-sm text-slate-600"><i class="fa-solid fa-camera mr-1"></i>{{ __('প্রতীকী ছবি দেখানো হচ্ছে। নিজের ফসলের ছবি দিলে ক্রেতার আস্থা বাড়ে।') }}</p>
+                        @endunless
+                        <div class="mt-auto pt-5 flex gap-3">
+                            <a href="{{ route('farmer.crops.edit', $crop->id) }}" class="gradient-green flex-1 text-center text-white py-3 rounded-xl font-bold"><i class="fa-solid fa-pen-to-square mr-1"></i> {{ __('সম্পাদনা') }}</a>
+                            <form method="POST" action="{{ route('farmer.crops.delete', $crop->id) }}" onsubmit="return confirm(@js(__('আপনি কি নিশ্চিত যে এই ফসলটি তালিকা থেকে মুছে ফেলতে চান?')))">
+                                @csrf
+                                <button type="submit" aria-label="{{ __('মুছুন') }}" class="w-12 h-full rounded-xl bg-red-50 hover:bg-red-100 text-red-700 transition"><i class="fa-solid fa-trash-can"></i></button>
+                            </form>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        @empty
+            <x-empty icon="fa-seedling" :text="__('আপনি এখনো কোনো ফসল যোগ করেননি। উপরের \'নতুন ফসল যোগ করুন\' বাটনে ক্লিক করুন।')" class="col-span-full glass rounded-3xl" />
+        @endforelse
     </div>
 
     <div>

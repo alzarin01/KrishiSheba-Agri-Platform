@@ -3,201 +3,136 @@
 @section('title', (app()->getLocale() === 'bn' ? $product->name_bn : $product->name_en) . ' - KrishiSheba')
 
 @section('content')
-<div class="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <!-- Breadcrumb -->
-    <nav class="flex items-center gap-2 text-xs text-slate-500 mb-6 font-bangla">
-        <a href="{{ route('home') }}" class="hover:text-brand-700">{{ __('Home') }}</a>
-        <span>/</span>
-        <a href="{{ route('marketplace.index') }}" class="hover:text-brand-700">{{ __('Marketplace') }}</a>
-        <span>/</span>
-        <span class="text-slate-800 font-bold truncate">{{ app()->getLocale() === 'bn' ? $product->name_bn : $product->name_en }}</span>
+@php
+    $bn = app()->getLocale() === 'bn';
+    $name = $bn ? $product->name_bn : $product->name_en;
+    $category = $product->category ? ($bn ? $product->category->name_bn : $product->category->name_en) : __('General');
+    $place = fn ($d) => $bn ? config("districts.{$d}.bn", $d) : $d;
+    $reviews = $product->reviews;
+    $stars = fn ($n) => str_repeat('★', $n) . str_repeat('☆', 5 - $n);
+@endphp
+<div class="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 font-bangla" data-crop-page>
+    <nav class="flex items-center gap-2 text-sm text-slate-700 mb-5">
+        <a href="{{ route('home') }}" class="hover:underline">{{ __('Home') }}</a><i class="fa-solid fa-chevron-right text-[10px]"></i>
+        <a href="{{ route('marketplace.index') }}" class="hover:underline">{{ __('Marketplace') }}</a><i class="fa-solid fa-chevron-right text-[10px]"></i>
+        <strong class="truncate text-slate-900">{{ $name }}</strong>
     </nav>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
-        <!-- Left: Image Gallery -->
-        <div class="lg:col-span-6">
-            <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm overflow-hidden sticky top-28">
-                <div class="relative h-96 sm:h-[420px] rounded-2xl overflow-hidden bg-slate-100">
-                    @if($product->image_url)
-                        <img src="{{ $product->image_url }}" alt="{{ $product->name_en }}" class="w-full h-full object-cover">
-                    @else
-                        <div class="w-full h-full gradient-green flex items-center justify-center text-white">
-                            <i class="fa-solid fa-wheat-awn text-7xl"></i>
-                        </div>
-                    @endif
-
-                    <span class="absolute top-4 left-4 bg-black/60 backdrop-blur-md text-white text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5">
-                        <i class="fa-solid fa-location-dot text-brand-400"></i> {{ $product->district }}
-                    </span>
-
-                    <span class="absolute top-4 right-4 bg-brand-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
-                        <i class="fa-solid fa-check-circle mr-1"></i> {{ __('Approved') }}
-                    </span>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <!-- Photo -->
+        <div class="lg:col-span-7 lg:sticky lg:top-28 glass rounded-[2rem] p-3">
+            <div class="crop-photo !m-0 !h-80 sm:!h-[34rem] !rounded-[1.5rem]">
+                <img src="{{ $product->photo_url }}" alt="{{ $name }}" style="view-transition-name: crop-photo">
+                <div class="absolute z-10 inset-x-6 bottom-6 text-white">
+                    <p class="font-semibold"><i class="fa-solid fa-location-dot text-[#f7c325] mr-1"></i> {{ $place($product->district) }}</p>
+                    <p class="text-sm text-brand-100 mt-1"><i class="fa-solid fa-circle-check mr-1"></i> {{ __('Approved') }}@unless($product->image_url) • {{ __('প্রতীকী ছবি') }}@endunless</p>
                 </div>
             </div>
         </div>
 
-        <!-- Right: Crop Details & Purchase Form -->
-        <div class="lg:col-span-6 space-y-6">
-            <div class="bg-white p-8 rounded-3xl border border-slate-200/80 shadow-sm space-y-5">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold uppercase tracking-wider text-brand-700 bg-brand-50 px-3 py-1 rounded-full font-bangla">
-                        {{ $product->category ? (app()->getLocale() === 'bn' ? $product->category->name_bn : $product->category->name_en) : __('General') }}
-                    </span>
-                    <div class="flex items-center gap-1 text-amber-500 text-xs font-bold">
-                        <i class="fa-solid fa-star"></i>
-                        <span>{{ number_format($product->averageRating(), 1) }}</span>
-                        <span class="text-slate-400">({{ $product->reviews->count() }} {{ __('Reviews') }})</span>
-                    </div>
+        <!-- Details and purchase -->
+        <div class="lg:col-span-5 space-y-6">
+            <section class="glass rounded-[2rem] p-6 sm:p-8">
+                <div class="flex items-center justify-between gap-4 text-sm font-semibold">
+                    <span class="text-brand-800">{{ $category }}</span>
+                    <span class="text-slate-700"><i class="fa-solid fa-star text-amber-500"></i> {{ $reviews->count() ? number_format($product->averageRating(), 1) : __('নতুন') }} ({{ $reviews->count() }} {{ __('Reviews') }})</span>
                 </div>
+                <h1 class="mt-2 text-3xl sm:text-4xl font-bold leading-tight text-slate-900">{{ $name }}</h1>
+                @if($bn)<p class="mt-1 text-sm text-slate-600">{{ $product->name_en }}</p>@endif
 
-                <h1 class="text-2xl sm:text-3xl font-black text-slate-900 font-bangla leading-tight">
-                    {{ app()->getLocale() === 'bn' ? $product->name_bn : $product->name_en }}
-                </h1>
-                <p class="text-xs text-slate-400">English Title: {{ $product->name_en }}</p>
-
-                <!-- Pricing Block -->
-                <div class="p-4 rounded-2xl bg-brand-50/70 border border-brand-200/80 flex items-center justify-between">
+                <div class="mt-6 flex items-end justify-between gap-4 rounded-2xl p-5 bg-[linear-gradient(135deg,#ffe9a8,#f6c738)] text-[#3a2407]">
                     <div>
-                        <span class="text-xs text-slate-500 block font-bangla">{{ __('Price') }} (সরাসরি কৃষকের দর)</span>
-                        <div class="flex items-baseline gap-1 mt-0.5">
-                            <span class="text-3xl font-black text-brand-800">৳{{ number_format($product->price, 2) }}</span>
-                            <span class="text-sm font-semibold text-slate-600">/ {{ $product->unit }}</span>
-                        </div>
+                        <span class="text-sm font-medium">{{ __('Price') }} ({{ __('সরাসরি কৃষকের দর') }})</span>
+                        <p><strong class="text-4xl font-extrabold">৳{{ number_format($product->price, 2) }}</strong> <span class="font-semibold">/ {{ __($product->unit) }}</span></p>
                     </div>
-                    <div class="text-right">
-                        <span class="text-xs text-slate-500 block font-bangla">{{ __('Stock') }}</span>
-                        <span class="text-base font-bold text-slate-800">{{ $product->stock }} {{ $product->unit }}</span>
-                    </div>
+                    <p class="text-right"><span class="block text-sm">{{ __('Stock') }}</span><strong class="text-lg">{{ $product->stock + 0 }} {{ __($product->unit) }}</strong></p>
                 </div>
 
-                <!-- Description -->
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2 font-bangla">{{ __('Description') }}</h4>
-                    <p class="text-sm text-slate-600 leading-relaxed font-bangla">
-                        {{ $product->description }}
-                    </p>
-                </div>
+                <h2 class="mt-6 font-bold text-slate-900">{{ __('Description') }}</h2>
+                <p class="mt-1.5 text-slate-700 leading-relaxed">{{ $product->description }}</p>
 
-                <!-- Harvest Details -->
-                <div class="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 text-xs text-slate-600 font-bangla">
-                    <div>
-                        <span class="text-slate-400 block">ফসল তোলার তারিখ:</span>
-                        <strong class="text-slate-800">{{ $product->harvest_date ? $product->harvest_date->format('d M, Y') : 'সম্প্রতি সংগৃহীত' }}</strong>
-                    </div>
-                    <div>
-                        <span class="text-slate-400 block">উৎপাদন এলাকা:</span>
-                        <strong class="text-slate-800">{{ $product->location ?? $product->district }}</strong>
-                    </div>
-                </div>
+                <dl class="mt-5 grid grid-cols-2 gap-4 border-y-2 border-dashed border-brand-700/25 py-4">
+                    <div><dt class="text-sm text-slate-600"><i class="fa-regular fa-calendar mr-1"></i> {{ __('ফসল তোলার তারিখ') }}</dt><dd class="font-bold text-slate-900">{{ $product->harvest_date ? $product->harvest_date->format('d M, Y') : __('সম্প্রতি সংগৃহীত') }}</dd></div>
+                    <div><dt class="text-sm text-slate-600"><i class="fa-solid fa-tractor mr-1"></i> {{ __('উৎপাদন এলাকা') }}</dt><dd class="font-bold text-slate-900">{{ $product->location ?? $place($product->district) }}</dd></div>
+                </dl>
 
-                <!-- Add to Cart Form -->
-                <form method="POST" action="{{ route('cart.add') }}" class="pt-4 border-t border-slate-100 space-y-4">
+                <form method="POST" action="{{ route('cart.add') }}" data-cart-form class="mt-5 space-y-4">
                     @csrf
                     <input type="hidden" name="item_type" value="crop">
                     <input type="hidden" name="product_id" value="{{ $product->id }}">
-
                     <div class="flex items-center gap-3">
-                        <label class="text-xs font-bold text-slate-700 uppercase font-bangla">পরিমাণ ({{ $product->unit }}):</label>
-                        <div class="flex items-center rounded-xl border border-slate-300 w-36 overflow-hidden">
-                            <input type="number" name="quantity" value="1" min="0.5" max="{{ $product->stock }}" step="0.5" required
-                                   class="w-full text-center py-2 text-sm font-bold text-slate-800 focus:outline-none">
-                            <span class="pr-3 text-xs text-slate-400 font-semibold">{{ $product->unit }}</span>
-                        </div>
+                        <label for="qty" class="font-bold text-slate-900">{{ __('পরিমাণ') }}</label>
+                        <input id="qty" type="number" name="quantity" value="1" min="0.5" max="{{ $product->stock + 0 }}" step="0.5" required class="w-28 text-center rounded-xl border font-bold">
+                        <span class="text-slate-700">{{ __($product->unit) }}</span>
                     </div>
-
                     <div class="flex flex-col sm:flex-row gap-3">
-                        <button type="submit" class="flex-1 py-3.5 rounded-2xl bg-brand-50 hover:bg-brand-100 text-brand-800 font-bold text-sm border border-brand-300 transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-cart-plus"></i>
-                            <span>{{ __('Add to Cart') }}</span>
-                        </button>
-                        <button type="submit" name="buy_now" value="1" class="flex-1 py-3.5 rounded-2xl text-white font-bold text-sm gradient-green shadow-lg shadow-brand-600/30 hover:shadow-xl transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-bolt"></i>
-                            <span>{{ __('Buy Now') }}</span>
-                        </button>
+                        <button type="submit" class="gradient-green flex-1 py-4 rounded-2xl text-white font-bold"><i class="fa-solid fa-basket-shopping mr-1.5"></i> {{ __('Add to Cart') }}</button>
+                        <button type="submit" name="buy_now" value="1" class="btn-mustard flex-1 py-4 rounded-2xl font-bold"><i class="fa-solid fa-bag-shopping mr-1.5"></i> {{ __('Buy Now') }}</button>
                     </div>
                 </form>
-            </div>
+            </section>
 
-            <!-- Farmer Seller Card -->
-            <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm flex items-center justify-between">
-                <div class="flex items-center gap-4">
-                    <div class="w-14 h-14 rounded-2xl bg-brand-100 text-brand-800 flex items-center justify-center font-bold text-xl shadow-inner">
-                        <i class="fa-solid fa-user-tie"></i>
-                    </div>
-                    <div>
-                        <span class="text-[10px] font-bold text-brand-700 uppercase tracking-wider bg-brand-50 px-2 py-0.5 rounded">কৃষক বিক্রেতা</span>
-                        <h4 class="text-base font-bold text-slate-900 mt-1 font-bangla">{{ $product->farmer->name }}</h4>
-                        <p class="text-xs text-slate-500 font-bangla"><i class="fa-solid fa-location-dot text-slate-400 mr-1"></i> {{ $product->farmer->district }}</p>
-                    </div>
+            <!-- Farmer -->
+            @php $farmerRating = $product->farmer->rating(); @endphp
+            <section class="photo-tile min-h-[9.5rem] p-6 flex items-end">
+                <img src="{{ \App\Support\StockPhoto::scene('farmers') }}" alt="">
+                <div class="flex-1">
+                    <p class="text-sm text-[#ffe08a]">{{ __('কৃষক বিক্রেতা') }}</p>
+                    <p class="text-xl font-bold">{{ $product->farmer->name }} <i class="fa-solid fa-circle-check text-[#b6f07a] text-base" title="{{ __('Verified') }}"></i></p>
+                    <p class="text-sm text-brand-100"><i class="fa-solid fa-location-dot mr-1"></i>{{ $place($product->farmer->district) }}
+                        @if($farmerRating['count']) <span class="ml-2"><i class="fa-solid fa-star text-[#f7c325]"></i> {{ $farmerRating['avg'] }} ({{ $farmerRating['count'] }} {{ __('Reviews') }})</span>@endif</p>
                 </div>
-                <div class="text-right">
-                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center gap-1">
-                        <i class="fa-solid fa-shield-check"></i> {{ __('Verified') }}
-                    </span>
-                </div>
-            </div>
+            </section>
         </div>
     </div>
 
-    <!-- Reviews Section -->
-    <div class="mt-14 bg-white p-8 rounded-3xl border border-slate-200/80 shadow-sm">
-        <div class="flex justify-between items-center mb-6 pb-4 border-b border-slate-100">
-            <div>
-                <h3 class="text-xl font-black text-slate-900 font-bangla">{{ __('Customer Reviews') }}</h3>
-                <p class="text-xs text-slate-500 font-bangla">{{ app()->getLocale() === 'bn' ? 'সরাসরি ক্রেতাদের অভিজ্ঞতা ও রেটিং' : 'Real buyer ratings and feedback' }}</p>
-            </div>
-            <div class="text-right">
-                <span class="text-2xl font-black text-amber-500">★ {{ number_format($product->averageRating(), 1) }}</span>
-                <span class="text-xs text-slate-400 block font-bangla">{{ $product->reviews->count() }} টি রিভিউ</span>
-            </div>
-        </div>
-
-        <div class="space-y-4">
-            @forelse($product->reviews as $rev)
-                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                    <div class="flex items-center justify-between">
-                        <strong class="text-xs text-slate-900">{{ $rev->user->name }}</strong>
-                        <div class="text-amber-400 text-xs">
-                            @for($i=1; $i<=5; $i++)
-                                <i class="{{ $i <= $rev->rating ? 'fa-solid' : 'fa-regular' }} fa-star"></i>
-                            @endfor
-                        </div>
-                    </div>
-                    <p class="text-xs text-slate-600 leading-relaxed font-bangla">{{ $rev->comment }}</p>
-                    <span class="text-[10px] text-slate-400 block">{{ $rev->created_at->diffForHumans() }}</span>
+    <!-- Reviews -->
+    <section class="glass rounded-[2rem] mt-10 p-6 sm:p-8 grid lg:grid-cols-12 gap-8 reveal">
+        <div class="lg:col-span-7">
+            <x-panel-head :title="__('Customer Reviews')" :subtitle="$bn ? 'সরাসরি ক্রেতাদের অভিজ্ঞতা ও রেটিং' : 'Real buyer ratings and feedback'" />
+            @forelse($reviews as $rev)
+                <div class="py-4 border-b border-brand-700/15 last:border-0">
+                    <div class="flex justify-between gap-3"><strong class="text-slate-900">{{ $rev->user->name }}</strong><span class="text-amber-600" aria-label="{{ $rev->rating }}/5">{{ $stars($rev->rating) }}</span></div>
+                    <p class="mt-1 text-slate-700 leading-relaxed">{{ $rev->comment }}</p>
+                    <span class="text-xs text-slate-600">{{ $rev->created_at->locale(app()->getLocale())->diffForHumans() }}</span>
                 </div>
             @empty
-                <p class="text-xs text-slate-400 italic font-bangla">এখনো কোনো রিভিউ দেওয়া হয়নি। প্রথম রিভিউ দিন!</p>
+                <x-empty icon="fa-star" :text="__('এখনো কোনো রিভিউ দেওয়া হয়নি। প্রথম রিভিউ দিন!')" />
             @endforelse
         </div>
 
-        <!-- Write a Review Form -->
-        @auth
-            <form method="POST" action="{{ route('marketplace.review', $product->id) }}" class="mt-8 pt-6 border-t border-slate-100 space-y-3">
-                @csrf
-                <h4 class="text-sm font-bold text-slate-800 font-bangla">{{ __('Write a Review') }}</h4>
-                <div class="flex items-center gap-4">
-                    <label class="text-xs font-bold text-slate-600">{{ __('Rating') }}:</label>
-                    <select name="rating" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-amber-600">
-                        <option value="5">★★★★★ (5 Star - Excellent)</option>
-                        <option value="4">★★★★☆ (4 Star - Very Good)</option>
-                        <option value="3">★★★☆☆ (3 Star - Average)</option>
-                        <option value="2">★★☆☆☆ (2 Star - Poor)</option>
-                        <option value="1">★☆☆☆☆ (1 Star - Bad)</option>
-                    </select>
-                </div>
-                <textarea name="comment" rows="3" placeholder="ফসলের সতেজতা, মান ও কৃষকের ব্যবহার সম্পর্কে মতামত লিখুন..." required
-                          class="w-full p-3 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-brand-500"></textarea>
-                <button type="submit" class="px-5 py-2.5 rounded-xl text-white font-bold text-xs gradient-green shadow-sm font-bangla">
-                    {{ __('Write a Review') }}
-                </button>
-            </form>
-        @else
-            <div class="mt-6 p-4 rounded-2xl bg-brand-50/50 border border-brand-200 text-center text-xs font-bangla">
-                রিভিউ দিতে দয়া করে <a href="{{ route('login') }}" class="font-bold text-brand-700 underline">লগইন করুন</a>।
+        <div class="lg:col-span-5">
+            @if($canReview)
+                <form method="POST" action="{{ route('marketplace.review', $product->id) }}" class="rounded-3xl bg-white/60 p-6 space-y-4">
+                    @csrf
+                    <h3 class="text-lg font-bold text-slate-900">{{ __('Write a Review') }}</h3>
+                    <div>
+                        <label for="rating" class="block font-bold">{{ __('Rating') }}</label>
+                        <select id="rating" name="rating" class="w-full px-3 rounded-xl border text-amber-700 font-bold">
+                            @for($n = 5; $n; $n--)<option value="{{ $n }}">{{ $stars($n) }} ({{ $n }})</option>@endfor
+                        </select>
+                    </div>
+                    <textarea name="comment" rows="4" required aria-label="{{ __('Write a Review') }}" placeholder="{{ __('ফসলের সতেজতা, মান ও কৃষকের ব্যবহার সম্পর্কে মতামত লিখুন...') }}" class="w-full p-3 rounded-xl border"></textarea>
+                    <button type="submit" class="gradient-green px-6 py-3 rounded-xl text-white font-bold">{{ __('Write a Review') }}</button>
+                </form>
+            @else
+                <p class="rounded-3xl bg-white/60 p-6 text-slate-700">
+                    @auth {{ __('ফসলটি কিনে ডেলিভারি পাওয়ার পর আপনি রিভিউ দিতে পারবেন।') }}
+                    @else {{ __('রিভিউ দিতে দয়া করে') }} <a href="{{ route('login') }}" class="font-bold text-brand-800 underline">{{ __('লগইন করুন') }}</a>। @endauth
+                </p>
+            @endif
+        </div>
+    </section>
+
+    @if($relatedProducts->isNotEmpty())
+        <section class="mt-14">
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-6">{{ __('একই ধরনের আরও ফসল') }}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                @foreach($relatedProducts as $related)
+                    <div class="reveal flex" style="--d:{{ $loop->index }}"><x-crop-card :crop="$related" class="w-full" /></div>
+                @endforeach
             </div>
-        @endauth
-    </div>
+        </section>
+    @endif
 </div>
 @endsection

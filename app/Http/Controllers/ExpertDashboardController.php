@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Notifications\PlatformNotification;
+use App\Services\Notifier;
 use App\Models\AdviceRequest;
 use App\Models\Article;
 use App\Models\Message;
@@ -55,9 +57,19 @@ class ExpertDashboardController extends Controller
         return view('expert.queries.index', compact('queries'));
     }
 
+    /**
+     * Questions sent to this expert, plus open ones addressed to nobody.
+     */
+    private function myQuery($id): AdviceRequest
+    {
+        return AdviceRequest::with('farmer')
+            ->where(fn ($q) => $q->where('expert_id', auth()->id())->orWhereNull('expert_id'))
+            ->findOrFail($id);
+    }
+
     public function showQuery($id)
     {
-        $query = AdviceRequest::with('farmer')->findOrFail($id);
+        $query = $this->myQuery($id);
         return view('expert.queries.show', compact('query'));
     }
 
@@ -67,12 +79,19 @@ class ExpertDashboardController extends Controller
             'expert_reply' => 'required|string|min:10',
         ]);
 
-        $query = AdviceRequest::findOrFail($id);
+        $query = $this->myQuery($id);
         $query->expert_id = auth()->id();
         $query->expert_reply = $request->expert_reply;
         $query->status = 'answered';
         $query->replied_at = now();
         $query->save();
+
+        Notifier::send($query->farmer, new PlatformNotification(
+            'বিশেষজ্ঞ উত্তর দিয়েছেন', 'An expert has replied',
+            "আপনার প্রশ্ন '{$query->title}' এর উত্তর এসেছে।",
+            "Your question '{$query->title}' has been answered.",
+            route('farmer.advice', [], false), 'fa-user-doctor', true,
+        ));
 
         $msg = app()->getLocale() === 'bn' 
             ? 'পরামর্শ ও প্রেসক্রিপশন সফলভাবে কৃষকের নিকট পাঠানো হয়েছে!' 

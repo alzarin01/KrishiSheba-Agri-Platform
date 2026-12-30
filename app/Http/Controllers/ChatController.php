@@ -29,13 +29,15 @@ class ChatController extends Controller
                     ? 'বিশেষজ্ঞদের সাথে চ্যাট করতে সক্রিয় ৭ দিনের পরামর্শ পাস প্রয়োজন।'
                     : 'An active 7-day consultation pass is required to chat with experts.');
             }
-            if (!$partner->isExpert()) {
+            if (!$partner->isExpert() || !$partner->is_verified) {
                 abort(403, 'Farmers can only chat with verified agricultural experts.');
             }
             return [(int) $me->id, (int) $partner->id, $partner];
         }
 
         if ($me->isExpert()) {
+            abort_unless($me->is_verified, 403, 'Your expert account is waiting for admin verification.');
+
             if (!$partner->isFarmer()) {
                 abort(403, 'Experts can only chat with farmers.');
             }

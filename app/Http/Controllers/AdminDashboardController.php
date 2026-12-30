@@ -3,6 +3,11 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use App\Models\OrderItem;
+use App\Notifications\PlatformNotification;
+use App\Services\Notifier;
+use App\Services\PaymentService;
 use App\Models\User;
 use App\Models\Product;
 use App\Models\Order;
@@ -23,6 +28,11 @@ class AdminDashboardController extends Controller
             'total_orders' => Order::count(),
             'consultation_revenue' => Payment::where('purpose', 'consultation_pass')->where('status', 'verified')->sum('amount'),
             'total_order_revenue' => Order::where('payment_status', 'paid')->sum('grand_total'),
+            'total_supplies' => Supply::where('is_active', true)->count(),
+            'low_stock_supplies' => Supply::where('is_active', true)->where('stock', '<=', 10)->count(),
+            'pending_payments' => Payment::where('status', 'pending')->count(),
+            'pending_experts' => User::where('role', 'expert')->where('is_verified', false)->count(),
+            'open_supply_items' => OrderItem::where('item_type', 'supply')->whereIn('item_status', ['pending', 'confirmed', 'shipped'])->count(),
             'pending_queries' => AdviceRequest::where('status', 'pending')->count(),
         ];
 
@@ -60,6 +70,13 @@ class AdminDashboardController extends Controller
         $crop->admin_notes = null;
         $crop->save();
 
+        Notifier::send($crop->farmer, new PlatformNotification(
+            'ফসল অনুমোদিত হয়েছে', 'Crop approved',
+            "'{$crop->name_bn}' এখন বাজারে দেখা যাচ্ছে।",
+            "'{$crop->name_en}' is now live in the marketplace.",
+            route('marketplace.show', $crop->id, false), 'fa-circle-check', true,
+        ));
+
         $msg = app()->getLocale() === 'bn' 
             ? "ফসল '{$crop->name_bn}' সফলভাবে অনুমোদিত হয়েছে এবং বাজারে প্রদর্শিত হচ্ছে।" 
             : "Crop '{$crop->name_en}' approved and listed in the marketplace.";
@@ -77,6 +94,13 @@ class AdminDashboardController extends Controller
         $crop->status = 'rejected';
         $crop->admin_notes = $request->admin_notes;
         $crop->save();
+
+        Notifier::send($crop->farmer, new PlatformNotification(
+            'ফসল প্রত্যাখ্যান হয়েছে', 'Crop rejected',
+            "'{$crop->name_bn}' অনুমোদন পায়নি। কারণ: {$crop->admin_notes}",
+            "'{$crop->name_en}' was not approved. Reason: {$crop->admin_notes}",
+            route('farmer.crops.edit', $crop->id, false), 'fa-circle-xmark', true,
+        ));
 
         $msg = app()->getLocale() === 'bn' 
             ? "ফসল '{$crop->name_bn}' প্রত্যাখ্যান করা হয়েছে।" 
@@ -177,10 +201,96 @@ class AdminDashboardController extends Controller
         return back()->with('success', 'Supply deleted.');
     }
 
-    public function payments()
+    public function payments(Request $request)
     {
-        $payments = Payment::with('user')->latest()->paginate(15);
-        return view('admin.payments.index', compact('payments'));
+        $payments = Payment::with(['user', 'order'])
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+        $pendingCount = Payment::where('status', 'pending')->count();
+
+        return view('admin.payments.index', compact('payments', 'pendingCount'));
+    }
+
+    public function verifyPayment(PaymentService $service, int $id)
+    {
+        $payment = Payment::where('status', 'pending')->findOrFail($id);
+        $service->verify($payment);
+
+        return back()->with('success', __('পেমেন্ট যাচাই করা হয়েছে।'));
+    }
+
+    public function rejectPayment(Request $request, PaymentService $service, int $id)
+    {
+        $request->validate(['reason' => 'required|string|max:500']);
+
+        try {
+            $service->reject(Payment::findOrFail($id), $request->reason);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('warning', __('পেমেন্ট প্রত্যাখ্যান করা হয়েছে।'));
+    }
+
+    public function orders(Request $request)
+    {
+        $orders = Order::with(['buyer', 'items.farmer'])
+            ->when($request->get('type') === 'supply', fn ($q) => $q->whereHas('items', fn ($i) => $i->where('item_type', 'supply')))
+            ->when($request->filled('status'), fn ($q) => $q->where('order_status', $request->status))
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('admin.orders.index', compact('orders'));
+    }
+
+    /**
+     * Supplies are sold by the platform, so the admin moves them through delivery.
+     */
+    public function updateSupplyItemStatus(Request $request, int $id)
+    {
+        $request->validate(['item_status' => 'required|in:confirmed,shipped,delivered']);
+
+        $item = DB::transaction(function () use ($request, $id) {
+            $item = OrderItem::where('item_type', 'supply')->lockForUpdate()->findOrFail($id);
+
+            if ($item->item_status === $request->item_status || !$item->canTransitionTo($request->item_status)) {
+                return null;
+            }
+
+            $item->item_status = $request->item_status;
+            $item->save();
+            $item->order?->syncOrderStatus();
+
+            return $item;
+        });
+
+        if (!$item) {
+            return back()->with('error', __('এই স্ট্যাটাসে পরিবর্তন করা যাবে না।'));
+        }
+
+        Notifier::itemStatusChanged($item);
+
+        return back()->with('success', __('ডেলিভারি স্ট্যাটাস আপডেট হয়েছে।'));
+    }
+
+    public function toggleExpertVerification(int $id)
+    {
+        $expert = User::where('role', 'expert')->findOrFail($id);
+        $expert->update(['is_verified' => !$expert->is_verified]);
+
+        if ($expert->is_verified) {
+            Notifier::send($expert, new PlatformNotification(
+                'আপনার অ্যাকাউন্ট যাচাই হয়েছে', 'Your account is verified',
+                'এখন থেকে আপনি কৃষকদের পরামর্শ দিতে ও নিবন্ধ প্রকাশ করতে পারবেন।',
+                'You can now advise farmers and publish articles.',
+                route('expert.dashboard', [], false), 'fa-user-check', true,
+            ));
+        }
+
+        return back()->with('success', __('বিশেষজ্ঞের যাচাই অবস্থা পরিবর্তন করা হয়েছে।'));
     }
 
     public function users(Request $request)

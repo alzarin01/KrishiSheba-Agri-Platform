@@ -47,10 +47,10 @@ class ArticleController extends Controller
 
     public function downloadGuide($id)
     {
-        $article = Article::findOrFail($id);
+        $article = Article::where('is_published', true)->findOrFail($id);
 
         if (!$article->guide_file || !Storage::disk('public')->exists($article->guide_file)) {
-            return back()->with('error', 'Guide file is not available for download.');
+            return back()->with('error', app()->getLocale() === 'bn' ? 'গাইড ফাইলটি পাওয়া যাচ্ছে না।' : 'Guide file is not available for download.');
         }
 
         return Storage::disk('public')->download($article->guide_file);
