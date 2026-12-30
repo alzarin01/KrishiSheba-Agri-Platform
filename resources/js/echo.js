@@ -5,7 +5,8 @@ window.Pusher = Pusher;
 
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-window.Echo = new Echo({
+// Without a Reverb server (no key at build time) the chat pages fall back to asking for new messages every few seconds
+if (import.meta.env.VITE_REVERB_APP_KEY) window.Echo = new Echo({
     broadcaster: 'reverb',
     key: import.meta.env.VITE_REVERB_APP_KEY,
     wsHost: window.location.hostname || import.meta.env.VITE_REVERB_HOST,

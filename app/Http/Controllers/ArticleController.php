@@ -19,9 +19,9 @@ class ArticleController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
-                $q->where('title_en', 'like', "%{$search}%")
-                  ->orWhere('title_bn', 'like', "%{$search}%")
-                  ->orWhere('summary', 'like', "%{$search}%");
+                $q->whereLike('title_en', "%{$search}%")
+                  ->orWhereLike('title_bn', "%{$search}%")
+                  ->orWhereLike('summary', "%{$search}%");
             });
         }
 

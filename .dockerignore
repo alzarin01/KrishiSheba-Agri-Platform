@@ -12,3 +12,5 @@ storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
+ai_service
+public/storage

@@ -82,10 +82,10 @@ class HomeController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function($q) use ($search) {
-                $q->where('crop_name_en', 'like', "%{$search}%")
-                  ->orWhere('crop_name_bn', 'like', "%{$search}%")
-                  ->orWhere('market_name_en', 'like', "%{$search}%")
-                  ->orWhere('market_name_bn', 'like', "%{$search}%");
+                $q->whereLike('crop_name_en', "%{$search}%")
+                  ->orWhereLike('crop_name_bn', "%{$search}%")
+                  ->orWhereLike('market_name_en', "%{$search}%")
+                  ->orWhereLike('market_name_bn', "%{$search}%");
             });
         }
 
