@@ -1,49 +1,115 @@
-# 🌾 KrishiSheba – Agri Platform
+# 🌾 KrishiSheba
 
-**A Digital Agricultural Platform for Farmers, Buyers, and Agricultural Experts in Bangladesh.**
+A farm marketplace for Bangladesh. Farmers sell their crops straight to buyers, and ask agricultural experts when a crop falls sick.
 
-KrishiSheba is a web-based agricultural platform designed to connect farmers directly with buyers, provide access to agricultural experts, and make essential farming resources easier to access.
+**Live site: https://krishisheba-agri-platform.onrender.com** (free hosting: the first visit after a quiet spell takes about a minute)
 
-The platform brings agricultural e-commerce, expert consultation, crop disease detection, and farming information together in one place.
+![A painted truck carries sacks from the farm past the arat to the bazaar while the price of one kilo goes from 20 to 50 to 70 taka](docs/home-journey.jpg)
+
+| | |
+|---|---|
+| ![Homepage](docs/home.jpg) | ![Leaf scanner](docs/scanner.jpg) |
+
+---
+
+## 📌 Contents
+
+- [Run it on your computer](#-run-it-on-your-computer)
+- [Demo accounts](#-demo-accounts)
+- [Overview](#-project-overview)
+- [Features](#-key-features)
+- [User roles](#-user-roles)
+- [Technology](#%EF%B8%8F-technology-stack)
+- [Project structure](#-project-structure)
+- [Leaf scanner](#-leaf-scanner)
+- [Tests](#-tests)
+- [Put it online](#-put-it-online)
 
 ---
 
-## 📌 Table of Contents
+## 💻 Run it on your computer
 
-- [Project Overview](#-project-overview)
-- [Objectives](#-objectives)
-- [Key Features](#-key-features)
-- [User Roles](#-user-roles)
-- [Technology Stack](#-technology-stack)
-- [Project Structure](#-project-structure)
-- [System Requirements](#-system-requirements)
-- [Installation and Setup](#-installation-and-setup)
-- [Running the Application](#-running-the-application)
-- [AI Disease Detection Service](#-ai-disease-detection-service)
-- [Database](#-database)
-- [Environment Configuration](#-environment-configuration)
-- [Future Improvements](#-future-improvements)
+### What you need
 
----
+| Program | Version | Where |
+|---|---|---|
+| PHP | 8.2 or newer | [XAMPP](https://www.apachefriends.org) includes it |
+| Composer | 2 | [getcomposer.org](https://getcomposer.org/download) |
+| Node.js | 20 or newer | [nodejs.org](https://nodejs.org) |
+| Python (optional) | 3.10 or newer | [python.org](https://www.python.org/downloads), for our own leaf model |
+
+In XAMPP's `C:\xampp\php\php.ini`, remove the `;` before `extension=zip` and `extension=gd`.
+
+### Get the files
+
+Press **Code → Download ZIP** on GitHub and unpack it, or:
+
+```bash
+git clone https://github.com/alzarin01/KrishiSheba-Agri-Platform.git
+```
+
+### Windows: two double-clicks
+
+1. **`setup.bat`** installs everything and fills the database with demo data. Once is enough; it takes a few minutes.
+2. **`start.bat`** starts the website, the live chat and the leaf model, and opens http://127.0.0.1:8000.
+
+### Any system: by hand
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php -r "touch('database/database.sqlite');"
+php artisan migrate --seed
+php artisan storage:link
+npm install
+npm run build
+php artisan serve
+```
+
+Two more terminals, both optional:
+
+```bash
+# live chat; without it the chat pages ask for new messages every few seconds
+php artisan reverb:start --host=127.0.0.1 --port=8080
+```
+
+```bash
+# the leaf model, on port 8001
+cd ai_service
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt    # Linux and macOS: .venv/bin/python
+.venv/Scripts/python -m uvicorn main:app --port 8001
+```
+
+### If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `ext-zip` or `ext-gd` is missing | Remove the `;` before that extension in `php.ini`, then try again |
+| `could not find driver` | The same for `extension=pdo_sqlite` |
+| `Vite manifest not found` | Run `npm run build` |
+| Port 8000 is in use | `php artisan serve --port=8010`, then open that address |
+| The scanner says it cannot diagnose now | Start the leaf model, or add a Gemini key (see [Leaf scanner](#-leaf-scanner)) |
+
+## 🔑 Demo accounts
+
+The password is `password123` for all of them. On the live site the admin has a different password.
+
+| Role | Email |
+|---|---|
+| Farmer | `farmer.rahim@krishisheba.com` |
+| Buyer | `buyer.zarin@krishisheba.com` |
+| Expert | `dr.hasan@krishisheba.com` |
+| Admin | `admin@krishisheba.com` |
+
+The people, crops, prices and orders are samples. Do not send real money: the site has no merchant account, and any made-up TrxID of 8 to 30 letters and digits works for a test.
 
 ## 🌱 Project Overview
 
-In traditional agricultural supply chains, farmers often depend on intermediaries to sell their products. They may also struggle to find reliable agricultural advice when their crops become affected by diseases.
+Farmers in Bangladesh often sell through an aratdar or bepari, who keeps a large part of the price. Advice about a sick crop is also hard to get in time.
 
-KrishiSheba aims to address these challenges through a centralized digital platform.
-
-It allows farmers to list and sell their crops directly to buyers, communicate with agricultural experts, explore farming supplies, and access useful agricultural information.
-
-The platform is designed to support a more accessible, transparent, and technology-driven agricultural ecosystem in Bangladesh.
-
-## 🎯 Objectives
-
-- Connect farmers directly with buyers and reduce dependency on intermediaries.
-- Provide farmers with access to agricultural experts.
-- Make agricultural supplies easier to discover and purchase.
-- Provide a centralized source of farming knowledge and educational resources.
-- Introduce technology-based solutions for crop disease identification and agricultural decision-making.
-- Maintain secure access through role-based authentication and authorization.
+On KrishiSheba a farmer lists the harvest at their own price and a buyer orders it directly. For 100 BDT a farmer can question the experts for seven days.
 
 ## ✨ Key Features
 
@@ -95,9 +161,11 @@ The platform is designed to support a more accessible, transparent, and technolo
 - Agricultural market price information.
 - Weather information.
 - Order tracking and status management.
+- Payment by cash on delivery, or bKash and Nagad with a TrxID that an admin checks.
 - Product ratings and reviews.
+- Notifications.
 - Bangla and English language support.
-- Real-time messaging infrastructure using Laravel Reverb.
+- Live chat with Laravel Reverb.
 
 ## 👥 User Roles
 
@@ -114,8 +182,8 @@ The platform is designed to support a more accessible, transparent, and technolo
 |---|---|
 | Backend | PHP, Laravel 12 |
 | Frontend | Laravel Blade, HTML5, CSS3, JavaScript |
-| Styling | CSS |
-| Database | SQLite (development) |
+| Styling | Tailwind CSS, CSS |
+| Database | SQLite on your computer, PostgreSQL online |
 | ORM | Laravel Eloquent ORM |
 | Frontend Build Tool | Vite |
 | Package Management | Composer, npm |
@@ -144,7 +212,9 @@ KrishiSheba-Agri-Platform/
 │   │   ├── Controllers/
 │   │   └── Middleware/
 │   ├── Models/
-│   └── Providers/
+│   ├── Providers/
+│   ├── Services/          weather, payments, leaf scanner
+│   └── Support/
 │
 ├── bootstrap/
 ├── config/
@@ -163,6 +233,10 @@ KrishiSheba-Agri-Platform/
 ├── storage/
 ├── tests/
 │
+├── docker/                start script and web server settings for hosting
+├── Dockerfile
+├── setup.bat              installs everything (Windows)
+├── start.bat              starts everything (Windows)
 ├── .env.example
 ├── artisan
 ├── composer.json
@@ -171,228 +245,47 @@ KrishiSheba-Agri-Platform/
 └── README.md
 ```
 
-## 💻 System Requirements
+## 🤖 Leaf scanner
 
-Before installing the project, make sure you have:
+Every photo can get two answers:
 
-- Windows 10/11 or another supported operating system.
-- PHP 8.3 or a compatible PHP version supported by the project.
-- Composer.
-- Node.js and npm.
-- Git.
-- SQLite (for the development database).
+1. **An online vision model** (Google Gemini) knows any crop. It needs a free key from [Google AI Studio](https://aistudio.google.com/apikey) in `.env` as `GEMINI_API_KEY=`. Its free plan has a daily limit.
+2. **Our own CNN** knows 13 crops and needs no internet or key. It answers alone when the online model is busy.
 
-For the optional AI service:
+How the CNN was trained, and how often it is right, is in [ai_service/train/README.md](ai_service/train/README.md).
 
-- Python 3.
-- pip.
-- About 200 MB of free memory (no TensorFlow or PyTorch needed).
-
-## ⚙️ Installation and Setup
-
-Follow these steps to run KrishiSheba on your local machine.
-
-### Step 1: Clone the Repository
+## ✅ Tests
 
 ```bash
-git clone https://github.com/alzarin01/KrishiSheba-Agri-Platform.git
+php artisan test
 ```
 
-Navigate to the project directory:
+## 🚀 Put it online
 
-```bash
-cd KrishiSheba-Agri-Platform
-```
+The live site runs from the `Dockerfile` on [Render](https://render.com), with a PostgreSQL database on [Neon](https://neon.tech). An empty database gets the demo data on the first start.
 
-### Step 2: Install PHP Dependencies
+Environment variables to set on the host:
 
-```bash
-composer install
-```
+| Name | Value |
+|---|---|
+| `APP_KEY` | from `php artisan key:generate --show` |
+| `APP_ENV`, `APP_DEBUG` | `production`, `false` |
+| `APP_URL` | the address of the site, with `https://` |
+| `DB_CONNECTION` | `pgsql` |
+| `DB_URL` | the Neon connection string **without** `-pooler` |
+| `SESSION_DRIVER`, `CACHE_STORE` | `database` |
+| `SESSION_SECURE_COOKIE` | `true` |
+| `ADMIN_PASSWORD` | a strong password for the admin |
+| `GEMINI_API_KEY` | optional, for the online leaf model |
 
-### Step 3: Configure the Environment
+After a push to `master`, press **Manual Deploy → Deploy latest commit** in Render.
 
-Create your local environment file:
-
-```bash
-copy .env.example .env
-```
-
-Generate the Laravel application key:
-
-```bash
-php artisan key:generate
-```
-
-### Step 4: Configure the Database
-
-For a fresh local SQLite setup, create the database file:
-
-```bash
-type nul > database\database.sqlite
-```
-
-In your `.env` file, configure:
-
-```env
-DB_CONNECTION=sqlite
-```
-
-Then run the migrations:
-
-```bash
-php artisan migrate --seed
-```
-
-**Note:** The database file is not included in the GitHub repository. Each developer should create their own local database.
-
-### Step 5: Install Frontend Dependencies
-
-```bash
-npm install
-```
-
-Build the frontend assets:
-
-```bash
-npm run build
-```
-
-### Step 6: Configure File Storage
-
-Create the symbolic link for public file storage:
-
-```bash
-php artisan storage:link
-```
-
-### Step 7: Start the Laravel Application
-
-```bash
-php artisan serve
-```
-
-Open the application in your browser:
-
-```text
-http://127.0.0.1:8000
-```
+Never put `.env`, a key or a password on GitHub.
 
 ---
 
-## 🤖 AI Disease Detection Service
+## 👨‍💻 About
 
-KrishiSheba includes a separate Python-based AI service for crop disease detection.
+Made for the CSE412 Software Engineering course. Photographs come from Wikimedia Commons and research datasets; the names and licences are on the site's photo credits page.
 
-The service uses FastAPI and our CNN through ONNX Runtime. How it was trained is described in `ai_service/train/README.md`.
-
-For the online model, put a [Google AI Studio](https://aistudio.google.com/apikey) key in `.env` as `GEMINI_API_KEY`. Without a key only the CNN answers.
-
-### Setup
-
-Open a separate terminal and navigate to the AI service directory:
-
-```bash
-cd ai_service
-```
-
-Create a Python virtual environment:
-
-```bash
-python -m venv .venv
-```
-
-Activate the environment on Windows:
-
-```bash
-.venv\Scripts\activate
-```
-
-Install the required dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Start the service using its FastAPI application entry point:
-
-```bash
-uvicorn main:app --reload
-```
-
-The default local address is:
-
-```text
-http://127.0.0.1:8000
-```
-
-**Note:** The AI service runs separately from Laravel. Its availability and connection settings must be configured for the application to use it.
-
----
-
-## 🗄️ Database
-
-KrishiSheba uses a relational database structure managed through Laravel migrations and Eloquent ORM.
-
-The database includes tables for:
-
-- Users and authentication.
-- Categories and products.
-- Agricultural supplies.
-- Orders and order items.
-- Shopping carts.
-- Advice requests and consultation messages.
-- Payments.
-- Articles and reviews.
-- Market prices.
-- AI diagnoses.
-
-SQLite is used for local development. Production database configuration should be set separately through the hosting provider's environment variables.
-
-## 🔐 Environment Configuration
-
-The `.env` file contains local application settings and sensitive configuration values.
-
-Important settings include:
-
-```env
-APP_NAME=KrishiSheba
-APP_ENV=local
-APP_DEBUG=true
-APP_URL=http://127.0.0.1:8000
-
-DB_CONNECTION=sqlite
-```
-
-**Security notes:**
-- Never upload your `.env` file to GitHub.
-- Never share your application key or database credentials publicly.
-- Use separate production environment variables when deploying.
-- Set `APP_DEBUG=false` in production.
-
-## 🚀 Future Improvements
-
-Potential future improvements include:
-
-- Improved AI disease prediction and expanded disease coverage.
-- More comprehensive agricultural market analytics.
-- Enhanced notification services.
-- Improved payment gateway automation.
-- Dedicated mobile application.
-- Integration with additional agricultural data services.
-
----
-
-## 👨‍💻 Development
-
-This project was developed as part of the CSE412 Software Engineering course.
-
-The project focuses on applying software engineering principles to solve practical agricultural challenges through a role-based web application.
-
-## 📄 License
-
-This project is developed for academic purposes. All rights and usage permissions should be confirmed with the project contributors before redistribution.
-
----
-
-**KrishiSheba – Connecting Farmers, Empowering Agriculture. 🌾**
+Made for study. Ask the contributors before you share or reuse it.
