@@ -56,12 +56,16 @@
                 <i class="fa-solid fa-money-bill-transfer text-brand-600"></i>
                 <span>{{ __('পেমেন্ট নির্দেশনা (বিকাশ অথবা নগদ)') }}:</span>
             </h3>
+            @if(config('services.merchant_number'))
             <ol class="list-decimal list-inside space-y-1.5 text-slate-600 leading-relaxed">
                 <li>{{ __('আপনার বিকাশ অথবা নগদ অ্যাপ ওপেন করে') }} <strong>"Payment"</strong> {{ __('অপশন সিলেক্ট করুন।') }}</li>
-                <li>{{ __('কৃষিসেবা মার্চেন্ট নম্বর প্রদান করুন') }}: <strong class="text-brand-800 font-mono text-sm">01700574744</strong> (01700-KRISHI)</li>
+                <li>{{ __('কৃষিসেবা মার্চেন্ট নম্বর প্রদান করুন') }}: <strong class="text-brand-800 font-mono text-sm">{{ config('services.merchant_number') }}</strong></li>
                 <li>{{ __('টাকার পরিমাণ লিখুন') }}: <strong class="text-slate-900 font-bold text-sm">৳{{ __('১০০') }}</strong> ({{ __('একশত টাকা') }})</li>
                 <li>{{ __('পেমেন্ট সফল হলে প্রাপ্ত') }} <strong>Transaction ID (TrxID)</strong> {{ __('নিচের ফর্মে লিখে জমা দিন।') }}</li>
             </ol>
+            @else
+            <x-demo-payment />
+            @endif
             <p class="text-[11px] text-brand-700 font-semibold italic bg-white p-2.5 rounded-xl border border-brand-200">
                 {{ __('💡 টিপস: পাস সক্রিয় থাকা অবস্থায় নতুন পেমেন্ট করলে বর্তমান মেয়াদের সাথে অতিরিক্ত ৭ দিন স্বয়ংক্রিয়ভাবে যোগ হবে।') }}
             </p>

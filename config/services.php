@@ -52,4 +52,7 @@ return [
         'timeout' => env('AI_SERVICE_TIMEOUT', 20),
     ],
 
+    // bKash/Nagad number buyers pay to. Empty = a demo site: the payment pages say not to send real money.
+    'merchant_number' => env('MERCHANT_NUMBER'),
+
 ];

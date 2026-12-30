@@ -711,5 +711,7 @@
     "District Agro Weather": "Weather by district",
     "Wholesale Rate Tracker": "Wholesale prices",
     "7-Day Consultation Pass": "7-day consultation pass",
-    "আবহাওয়ার তথ্য আনা হচ্ছে…": "Getting the forecast…"
+    "আবহাওয়ার তথ্য আনা হচ্ছে…": "Getting the forecast…",
+    "এটি ডেমো সাইট, আসল টাকা পাঠাবেন না।": "This is a demo site. Do not send real money.",
+    "পরীক্ষা করতে নিচের ‘ডেমো TrxID’ বোতাম চাপুন।": "To try it, press the ‘Demo TrxID’ button below."
 }

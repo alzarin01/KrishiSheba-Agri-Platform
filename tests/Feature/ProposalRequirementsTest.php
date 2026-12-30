@@ -413,4 +413,16 @@ class ProposalRequirementsTest extends TestCase
         }
         $this->assertSame([], array_values(array_unique($missing)));
     }
+
+    public function test_payment_pages_warn_that_the_site_is_a_demo_until_there_is_a_merchant_number(): void
+    {
+        $warning = 'এটি ডেমো সাইট, আসল টাকা পাঠাবেন না।';
+        $buyer = $this->role('buyer');
+        $this->actingAs($buyer)->post('/cart/add', ['item_type' => 'crop', 'product_id' => \App\Models\Product::where('status', 'approved')->value('id'), 'quantity' => 1]);
+        $this->get('/checkout')->assertOk()->assertSee($warning)->assertDontSee('01700574744');
+        $this->actingAs($this->role('farmer'))->get('/farmer/consultation/pass')->assertOk()->assertSee($warning)->assertDontSee('01700574744');
+
+        config(['services.merchant_number' => '01XXXXXXXXX']);
+        $this->get('/farmer/consultation/pass')->assertSee('01XXXXXXXXX')->assertDontSee($warning);
+    }
 }

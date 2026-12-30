@@ -116,10 +116,14 @@
                     <!-- Online Payment Gateway Simulator Input -->
                     <div x-show="paymentMethod === 'bkash' || paymentMethod === 'nagad'" x-cloak
                          class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                        @if(config('services.merchant_number'))
                         <div class="flex items-center justify-between text-xs font-bangla text-slate-700">
-                            <span>{{ __('কৃষিসেবা মার্চেন্ট নম্বর') }}: <strong class="text-brand-700 font-mono text-sm">01700-KRISHI (01700574744)</strong></span>
+                            <span>{{ __('কৃষিসেবা মার্চেন্ট নম্বর') }}: <strong class="text-brand-700 font-mono text-sm">{{ config('services.merchant_number') }}</strong></span>
                             <span class="text-slate-400">Merchant Payment</span>
                         </div>
+                        @else
+                        <x-demo-payment />
+                        @endif
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1 font-bangla">{{ __('Enter Transaction ID') }} (TrxID) *</label>
                             <div class="flex gap-2">
