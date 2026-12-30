@@ -14,102 +14,34 @@ A farm marketplace for Bangladesh. Farmers sell their crops straight to buyers, 
 
 ## 📌 Contents
 
-- [Run it on your computer](#-run-it-on-your-computer)
-- [Demo accounts](#-demo-accounts)
-- [Overview](#-project-overview)
-- [Features](#-key-features)
-- [User roles](#-user-roles)
-- [Technology](#%EF%B8%8F-technology-stack)
-- [Project structure](#-project-structure)
+- [Project Overview](#-project-overview)
+- [Objectives](#-objectives)
+- [Key Features](#-key-features)
+- [User Roles](#-user-roles)
+- [Technology Stack](#%EF%B8%8F-technology-stack)
+- [Project Structure](#-project-structure)
 - [Leaf scanner](#-leaf-scanner)
+- [Database](#%EF%B8%8F-database)
+- [How to run it on your computer](#-how-to-run-it-on-your-computer)
+- [Demo accounts](#-demo-accounts)
 - [Tests](#-tests)
-- [Put it online](#-put-it-online)
+- [About](#-about)
 
 ---
-
-## 💻 Run it on your computer
-
-### What you need
-
-| Program | Version | Where |
-|---|---|---|
-| PHP | 8.2 or newer | [XAMPP](https://www.apachefriends.org) includes it |
-| Composer | 2 | [getcomposer.org](https://getcomposer.org/download) |
-| Node.js | 20 or newer | [nodejs.org](https://nodejs.org) |
-| Python (optional) | 3.10 or newer | [python.org](https://www.python.org/downloads), for our own leaf model |
-
-In XAMPP's `C:\xampp\php\php.ini`, remove the `;` before `extension=zip` and `extension=gd`.
-
-### Get the files
-
-Press **Code → Download ZIP** on GitHub and unpack it, or:
-
-```bash
-git clone https://github.com/alzarin01/KrishiSheba-Agri-Platform.git
-```
-
-### Windows: two double-clicks
-
-1. **`setup.bat`** installs everything and fills the database with demo data. Once is enough; it takes a few minutes.
-2. **`start.bat`** starts the website, the live chat and the leaf model, and opens http://127.0.0.1:8000.
-
-### Any system: by hand
-
-```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-php -r "touch('database/database.sqlite');"
-php artisan migrate --seed
-php artisan storage:link
-npm install
-npm run build
-php artisan serve
-```
-
-Two more terminals, both optional:
-
-```bash
-# live chat; without it the chat pages ask for new messages every few seconds
-php artisan reverb:start --host=127.0.0.1 --port=8080
-```
-
-```bash
-# the leaf model, on port 8001
-cd ai_service
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt    # Linux and macOS: .venv/bin/python
-.venv/Scripts/python -m uvicorn main:app --port 8001
-```
-
-### If something goes wrong
-
-| What you see | What to do |
-|---|---|
-| `ext-zip` or `ext-gd` is missing | Remove the `;` before that extension in `php.ini`, then try again |
-| `could not find driver` | The same for `extension=pdo_sqlite` |
-| `Vite manifest not found` | Run `npm run build` |
-| Port 8000 is in use | `php artisan serve --port=8010`, then open that address |
-| The scanner says it cannot diagnose now | Start the leaf model, or add a Gemini key (see [Leaf scanner](#-leaf-scanner)) |
-
-## 🔑 Demo accounts
-
-The password is `password123` for all of them. On the live site the admin has a different password.
-
-| Role | Email |
-|---|---|
-| Farmer | `farmer.rahim@krishisheba.com` |
-| Buyer | `buyer.zarin@krishisheba.com` |
-| Expert | `dr.hasan@krishisheba.com` |
-| Admin | `admin@krishisheba.com` |
-
-The people, crops, prices and orders are samples. Do not send real money: the site has no merchant account, and any made-up TrxID of 8 to 30 letters and digits works for a test.
 
 ## 🌱 Project Overview
 
 Farmers in Bangladesh often sell through an aratdar or bepari, who keeps a large part of the price. Advice about a sick crop is also hard to get in time.
 
 On KrishiSheba a farmer lists the harvest at their own price and a buyer orders it directly. For 100 BDT a farmer can question the experts for seven days.
+
+## 🎯 Objectives
+
+- Connect farmers directly with buyers, so they depend less on middlemen.
+- Give farmers a way to ask agricultural experts.
+- Make seed, fertilizer and tools easier to find and buy.
+- Keep farming articles, market prices and weather in one place.
+- Help farmers recognise crop diseases from a photo.
 
 ## ✨ Key Features
 
@@ -233,7 +165,7 @@ KrishiSheba-Agri-Platform/
 ├── storage/
 ├── tests/
 │
-├── docker/                start script and web server settings for hosting
+├── docker/
 ├── Dockerfile
 ├── setup.bat              installs everything (Windows)
 ├── start.bat              starts everything (Windows)
@@ -254,33 +186,95 @@ Every photo can get two answers:
 
 How the CNN was trained, and how often it is right, is in [ai_service/train/README.md](ai_service/train/README.md).
 
+## 🗄️ Database
+
+Laravel migrations create the tables, and a seeder fills them with demo data. The main ones hold users, categories and products, supplies, carts, orders and their items, payments, advice requests, chat messages, articles, reviews, market prices, leaf diagnoses and notifications.
+
+## 💻 How to run it on your computer
+
+### What you need
+
+| Program | Version | Where |
+|---|---|---|
+| PHP | 8.2 or newer | [XAMPP](https://www.apachefriends.org) includes it |
+| Composer | 2 | [getcomposer.org](https://getcomposer.org/download) |
+| Node.js | 20 or newer | [nodejs.org](https://nodejs.org) |
+| Python (optional) | 3.10 or newer | [python.org](https://www.python.org/downloads), for our own leaf model |
+
+In XAMPP's `C:\xampp\php\php.ini`, remove the `;` before `extension=zip` and `extension=gd`.
+
+### Get the files
+
+Press **Code → Download ZIP** on GitHub and unpack it, or:
+
+```bash
+git clone https://github.com/alzarin01/KrishiSheba-Agri-Platform.git
+```
+
+### Windows: two double-clicks
+
+1. **`setup.bat`** installs everything and fills the database with demo data. Once is enough; it takes a few minutes.
+2. **`start.bat`** starts the website, the live chat and the leaf model, and opens http://127.0.0.1:8000.
+
+### Any system: by hand
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php -r "touch('database/database.sqlite');"
+php artisan migrate --seed
+php artisan storage:link
+npm install
+npm run build
+php artisan serve
+```
+
+Two more terminals, both optional:
+
+```bash
+# live chat; without it the chat pages ask for new messages every few seconds
+php artisan reverb:start --host=127.0.0.1 --port=8080
+```
+
+```bash
+# the leaf model, on port 8001
+cd ai_service
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt    # Linux and macOS: .venv/bin/python
+.venv/Scripts/python -m uvicorn main:app --port 8001
+```
+
+### If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `ext-zip` or `ext-gd` is missing | Remove the `;` before that extension in `php.ini`, then try again |
+| `could not find driver` | The same for `extension=pdo_sqlite` |
+| `Vite manifest not found` | Run `npm run build` |
+| Port 8000 is in use | `php artisan serve --port=8010`, then open that address |
+| The scanner says it cannot diagnose now | Start the leaf model, or add a Gemini key (see [Leaf scanner](#-leaf-scanner)) |
+
+Never put your `.env` file or a key on GitHub.
+
+## 🔑 Demo accounts
+
+The password is `password123` for all of them. On the live site the admin has a different password.
+
+| Role | Email |
+|---|---|
+| Farmer | `farmer.rahim@krishisheba.com` |
+| Buyer | `buyer.zarin@krishisheba.com` |
+| Expert | `dr.hasan@krishisheba.com` |
+| Admin | `admin@krishisheba.com` |
+
+The people, crops, prices and orders are samples. Do not send real money: the site has no merchant account, and any made-up TrxID of 8 to 30 letters and digits works for a test.
+
 ## ✅ Tests
 
 ```bash
 php artisan test
 ```
-
-## 🚀 Put it online
-
-The live site runs from the `Dockerfile` on [Render](https://render.com), with a PostgreSQL database on [Neon](https://neon.tech). An empty database gets the demo data on the first start.
-
-Environment variables to set on the host:
-
-| Name | Value |
-|---|---|
-| `APP_KEY` | from `php artisan key:generate --show` |
-| `APP_ENV`, `APP_DEBUG` | `production`, `false` |
-| `APP_URL` | the address of the site, with `https://` |
-| `DB_CONNECTION` | `pgsql` |
-| `DB_URL` | the Neon connection string **without** `-pooler` |
-| `SESSION_DRIVER`, `CACHE_STORE` | `database` |
-| `SESSION_SECURE_COOKIE` | `true` |
-| `ADMIN_PASSWORD` | a strong password for the admin |
-| `GEMINI_API_KEY` | optional, for the online leaf model |
-
-After a push to `master`, press **Manual Deploy → Deploy latest commit** in Render.
-
-Never put `.env`, a key or a password on GitHub.
 
 ---
 
