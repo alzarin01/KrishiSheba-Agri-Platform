@@ -12,5 +12,7 @@ storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
-ai_service
+ai_service/.venv
+ai_service/train
+ai_service/__pycache__
 public/storage

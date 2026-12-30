@@ -33,6 +33,6 @@
             <p class="rounded-2xl bg-[#0d2f3f]/60 px-4 py-3 text-sm leading-relaxed"><i class="fa-solid fa-seedling text-[#ffd75a] mr-1.5"></i>{{ $weather['advice'][$lang] }}</p>
         </div>
     @else
-        <p class="mt-6 text-sm">{{ __('আবহাওয়ার তথ্য এখন পাওয়া যাচ্ছে না। কিছুক্ষণ পর আবার দেখুন।') }}</p>
+        <x-weather-fetch :district="$district" class="mt-6 text-sm" />
     @endif
 </div>

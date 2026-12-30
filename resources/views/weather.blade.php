@@ -39,7 +39,7 @@
                 </dl>
             </div>
         @else
-            <p class="mt-10 text-lg">{{ __('আবহাওয়ার তথ্য এখন পাওয়া যাচ্ছে না। কিছুক্ষণ পর আবার দেখুন।') }}</p>
+            <x-weather-fetch :district="$selectedDistrict" class="mt-10 text-lg" />
         @endif
         <canvas class="paddy-canvas !h-28 sm:!h-32" data-paddy data-tone="dark" aria-hidden="true"></canvas>
     </section>

@@ -338,6 +338,30 @@ class ProposalRequirementsTest extends TestCase
         $this->actingAs($this->role('farmer'))->get('/farmer/dashboard')->assertOk()->assertSee('24°C');
     }
 
+    public function test_the_visitors_browser_brings_the_forecast_when_the_server_is_refused(): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*' => Http::response('', 429)]);
+        $this->get('/weather?district=Sylhet')->assertOk()->assertSee('data-weather-fetch');
+
+        $week = fn ($v) => array_fill(0, 7, $v);
+        $forecast = [
+            'current' => ['temperature_2m' => 19.4, 'relative_humidity_2m' => 70, 'weather_code' => 0, 'wind_speed_10m' => 8],
+            'daily' => ['time' => array_map(fn ($d) => now()->addDays($d)->toDateString(), range(0, 6)), 'weather_code' => $week(0), 'temperature_2m_max' => $week(26),
+                'temperature_2m_min' => $week(14), 'precipitation_probability_max' => $week(null), 'precipitation_sum' => $week(0), 'wind_speed_10m_max' => $week(12)],
+        ];
+        $this->postJson('/weather', ['district' => 'Sylhet', 'forecast' => $forecast])->assertNoContent();
+        $this->get('/weather?district=Sylhet')->assertOk()->assertSee('19°C')->assertDontSee('data-weather-fetch');
+
+        $this->postJson('/weather', ['district' => 'Nowhere', 'forecast' => $forecast])->assertUnprocessable();
+        $forecast['daily']['time'][0] = '<script>';
+        $this->postJson('/weather', ['district' => 'Sylhet', 'forecast' => $forecast])->assertUnprocessable();
+
+        // Another visitor must not get it
+        session()->flush();
+        $this->get('/weather?district=Sylhet')->assertDontSee('19°C');
+    }
+
     public function test_weather_page_is_honest_when_the_service_is_down(): void
     {
         Http::swap(new \Illuminate\Http\Client\Factory);

@@ -71,6 +71,27 @@ class HomeController extends Controller
         return view('weather', compact('districts', 'selectedDistrict', 'weather'));
     }
 
+    public function storeWeather(Request $request, WeatherService $service)
+    {
+        $daily = ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max', 'precipitation_sum', 'wind_speed_10m_max'];
+        $rules = [
+            'district' => ['required', \Illuminate\Validation\Rule::in(array_keys(config('districts')))],
+            'forecast.daily.time' => 'required|array|size:7',
+            'forecast.daily.time.*' => 'required|date_format:Y-m-d',
+        ];
+        foreach (['temperature_2m', 'relative_humidity_2m', 'weather_code', 'wind_speed_10m'] as $field) {
+            $rules["forecast.current.{$field}"] = 'required|numeric|between:-100,500';
+        }
+        foreach ($daily as $field) {
+            $rules["forecast.daily.{$field}"] = 'required|array|size:7';
+            $rules["forecast.daily.{$field}.*"] = 'nullable|numeric|between:-100,2000';
+        }
+        $data = $request->validate($rules);
+        $service->keepForVisitor($data['district'], $data['forecast']);
+
+        return response()->noContent();
+    }
+
     public function marketPrices(Request $request)
     {
         $query = MarketPrice::query();

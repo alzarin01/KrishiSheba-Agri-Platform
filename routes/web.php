@@ -29,6 +29,7 @@ Route::get('/lang/{locale}', [HomeController::class, 'setLocale'])->name('lang.s
 // Public Pages
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/weather', [HomeController::class, 'weather'])->name('weather');
+Route::post('/weather', [HomeController::class, 'storeWeather'])->middleware('throttle:30,1')->name('weather.store');
 Route::get('/market-prices', [HomeController::class, 'marketPrices'])->name('market.prices');
 Route::view('/photo-credits', 'photo-credits')->name('photo.credits');
 Route::get('/ai-scanner', [HomeController::class, 'aiScanner'])->name('ai.scanner');

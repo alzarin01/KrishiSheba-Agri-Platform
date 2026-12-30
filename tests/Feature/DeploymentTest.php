@@ -17,9 +17,12 @@ class DeploymentTest extends TestCase
     public function test_an_empty_database_gets_demo_data_once_and_the_admin_password_from_the_server()
     {
         // Empty every table inside the test's transaction
-        DB::statement('PRAGMA defer_foreign_keys = ON');
-        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
-            if ($table !== 'migrations') DB::table($table)->delete();
+        $tables = array_diff(Schema::getTableListing(schemaQualified: false), ['migrations']);
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('TRUNCATE ' . implode(', ', $tables) . ' CASCADE');
+        } else {
+            DB::statement('PRAGMA defer_foreign_keys = ON');
+            foreach ($tables as $table) DB::table($table)->delete();
         }
         $this->assertSame(0, User::count());
         config(['app.admin_password' => 'from-the-server']);
@@ -60,5 +63,23 @@ class DeploymentTest extends TestCase
                 }
             }
         }
+    }
+
+    public function test_uploads_survive_a_restart_that_empties_the_disk()
+    {
+        $root = storage_path('framework/testing/kept');
+        \Illuminate\Support\Facades\File::deleteDirectory($root);
+        config(['filesystems.disks.public' => ['driver' => 'kept', 'root' => $root, 'visibility' => 'public', 'url' => '/storage']]);
+        $disk = \Illuminate\Support\Facades\Storage::forgetDisk('public')->disk('public');
+
+        $path = \Illuminate\Http\UploadedFile::fake()->image('crop.jpg', 60, 40)->store('crops', 'public');
+        $photo = $disk->get($path);
+        \Illuminate\Support\Facades\File::deleteDirectory($root);
+        $this->artisan('uploads:restore')->assertSuccessful();
+        $this->assertSame($photo, file_get_contents("{$root}/{$path}"));
+
+        $disk->delete($path);
+        $this->assertDatabaseCount('kept_uploads', 0);
+        \Illuminate\Support\Facades\File::deleteDirectory($root);
     }
 }

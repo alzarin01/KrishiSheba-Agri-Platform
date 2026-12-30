@@ -25,3 +25,17 @@ Artisan::command('demo:prepare', function () {
     }
     $this->info($fresh ? 'Demo data added.' : 'The database already has data.');
 })->purpose('Add the demo data to an empty database and set the admin password');
+
+// Puts the uploads kept in the database back on a disk that was emptied by a restart.
+Artisan::command('uploads:restore', function () {
+    $count = 0;
+    foreach (\Illuminate\Support\Facades\DB::table('kept_uploads')->orderBy('path')->pluck('path') as $path) {
+        $file = config('filesystems.disks.public.root') . '/' . $path;
+        if (!is_file($file)) {
+            \Illuminate\Support\Facades\File::ensureDirectoryExists(dirname($file));
+            file_put_contents($file, base64_decode(\Illuminate\Support\Facades\DB::table('kept_uploads')->where('path', $path)->value('content')));
+            $count++;
+        }
+    }
+    $this->info("{$count} uploads restored.");
+})->purpose('Restore uploaded files from the database');

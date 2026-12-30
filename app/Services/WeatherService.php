@@ -29,21 +29,18 @@ class WeatherService
             return $cached;
         }
 
+        // A forecast this visitor's own browser fetched (see the weather-fetch component)
+        $own = session($key);
+        if ($own && $own['until'] > now()->timestamp) {
+            return $own['forecast'];
+        }
+
         if (Cache::has("{$key}.down")) {
             return null;
         }
 
-        $place = config('districts')[$district];
-
         try {
-            $data = Http::connectTimeout(4)->timeout(6)->acceptJson()->get('https://api.open-meteo.com/v1/forecast', [
-                'latitude' => $place['lat'],
-                'longitude' => $place['lon'],
-                'current' => 'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m',
-                'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max',
-                'timezone' => 'Asia/Dhaka',
-                'forecast_days' => 7,
-            ])->throw()->json();
+            $data = Http::connectTimeout(4)->timeout(6)->acceptJson()->get(self::url($district))->throw()->json();
 
             $forecast = $this->normalise($data);
         } catch (\Throwable $e) {
@@ -56,6 +53,32 @@ class WeatherService
         Cache::put($key, $forecast, now()->addMinutes(self::CACHE_MINUTES));
 
         return $forecast;
+    }
+
+    public static function url(string $district): string
+    {
+        $place = config('districts')[$district];
+
+        return 'https://api.open-meteo.com/v1/forecast?' . http_build_query([
+            'latitude' => $place['lat'],
+            'longitude' => $place['lon'],
+            'current' => 'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m',
+            'daily' => 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max',
+            'timezone' => 'Asia/Dhaka',
+            'forecast_days' => 7,
+        ]);
+    }
+
+    /**
+     * Keeps a forecast sent by the visitor's browser, in that visitor's session only:
+     * it could be made up, so nobody else ever sees it.
+     */
+    public function keepForVisitor(string $district, array $data): void
+    {
+        session(['weather.' . md5($district) => [
+            'until' => now()->addMinutes(self::CACHE_MINUTES)->timestamp,
+            'forecast' => $this->normalise($data),
+        ]]);
     }
 
     private function normalise(array $data): array

@@ -36,8 +36,9 @@ return [
             'throw' => false,
         ],
 
+        // PUBLIC_DISK_DRIVER=kept also stores uploads in the database, see App\Support\KeptUploads
         'public' => [
-            'driver' => 'local',
+            'driver' => env('PUBLIC_DISK_DRIVER', 'local'),
             'root' => storage_path('app/public'),
             'url' => env('APP_URL').'/storage',
             'visibility' => 'public',

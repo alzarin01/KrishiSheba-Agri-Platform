@@ -36,7 +36,11 @@ async def lifespan(app: FastAPI):
     try:
         with open(os.path.join(MODELS, "classes.json"), encoding="utf-8") as f:
             state["classes"] = json.load(f)
-        state["session"] = ort.InferenceSession(os.path.join(MODELS, "krishi_cnn.onnx"), providers=["CPUExecutionProvider"])
+        options = ort.SessionOptions()
+        if os.getenv("CNN_SMALL_SERVER"):  # a free host: one thread, and give memory back after each scan
+            options.intra_op_num_threads = 1
+            options.enable_cpu_mem_arena = False
+        state["session"] = ort.InferenceSession(os.path.join(MODELS, "krishi_cnn.onnx"), options, providers=["CPUExecutionProvider"])
     except Exception as exc:
         state["load_error"] = str(exc)
     yield
