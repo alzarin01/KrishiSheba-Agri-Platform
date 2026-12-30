@@ -49,4 +49,16 @@ class DeploymentTest extends TestCase
         $sql = Product::on('pgsql')->whereLike('name_en', '%x%')->toSql();
         $this->assertStringContainsString('ilike', $sql);
     }
+
+    public function test_no_php_file_prints_anything_before_its_opening_tag()
+    {
+        // One blank line there stops every cookie and redirect on a server without output buffering
+        foreach (['app', 'bootstrap', 'config', 'routes'] as $folder) {
+            foreach (\Illuminate\Support\Facades\File::allFiles(base_path($folder)) as $file) {
+                if ($file->getExtension() === 'php') {
+                    $this->assertStringStartsWith('<?php', $file->getContents(), $file->getRelativePathname());
+                }
+            }
+        }
+    }
 }
